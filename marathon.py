@@ -36,7 +36,8 @@ def now():
 
 
 def _git(*args):
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+    return subprocess.run(["git", "-c", "user.name=bot-arena", "-c", "user.email=bot-arena@users.noreply.github.com",
+                           *args], cwd=ROOT, capture_output=True, text=True)
 
 
 def publish_progress(ck, pop):
@@ -58,13 +59,17 @@ def publish_progress(ck, pop):
     if not on_github:
         return
     _git("add", "state/marathon.json", "docs/office.html")
-    _git("commit", "-q", "-m", f"Marathon progress {ck['hours_done']:.1f}h")
+    c = _git("commit", "-q", "-m", f"Marathon progress {ck['hours_done']:.1f}h")
+    if c.returncode != 0:
+        print(f"commit skipped: {(c.stderr or c.stdout).strip()[:200]}")
     r = _git("pull", "-q", "--rebase", "--autostash", "-X", "theirs", "origin", "main")
     if r.returncode == 0:
         r = _git("push", "-q", "origin", "HEAD:main")
     if r.returncode != 0:
         _git("rebase", "--abort")
         print(f"push skipped: {r.stderr.strip()[:200]}")
+    else:
+        print(f"website updated ({ck['hours_done']:.1f}h)")
 
 
 def evolve(pop, prices, news, cfg, rng, gens, log):
