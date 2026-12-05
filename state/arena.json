@@ -8,30 +8,31 @@
  "last_run": null,
  "bots": [
   {
-   "id": "bot-sk0jq",
+   "id": "bot-lnxb8",
    "genome": {
-    "strategy": "trend",
-    "lookback": 5,
-    "lookback2": 188,
-    "entry": 0.0014,
-    "stop_loss": 0.394,
-    "take_profit": 0.2934,
-    "risk": 0.9897,
-    "hold_max": 19,
-    "news_mode": "contrarian",
-    "news_threshold": 0.8779,
+    "strategy": "hold",
+    "lookback": 117,
+    "lookback2": 48,
+    "entry": 0.142,
+    "stop_loss": 0.1224,
+    "take_profit": 1.2234,
+    "risk": 1.0,
+    "hold_max": 21,
+    "news_mode": "follow",
+    "news_threshold": 0.4257,
     "assets": [
      "AAPL",
-     "AMZN",
      "BTC-USD",
      "DIA",
-     "GLD",
+     "ETH-USD",
      "GOOGL",
      "IWM",
      "META",
      "MSFT",
      "NVDA",
+     "QQQ",
      "SOL-USD",
+     "SPY",
      "TLT",
      "TSLA",
      "XLE",
@@ -52,34 +53,26 @@
    "history": []
   },
   {
-   "id": "bot-yygzy",
+   "id": "bot-rdqs8",
    "genome": {
     "strategy": "trend",
-    "lookback": 16,
-    "lookback2": 188,
-    "entry": 0.0106,
-    "stop_loss": 0.2722,
-    "take_profit": 0.4034,
-    "risk": 0.9114,
-    "hold_max": 32,
-    "news_mode": "contrarian",
-    "news_threshold": 0.4362,
+    "lookback": 75,
+    "lookback2": 85,
+    "entry": 0.0175,
+    "stop_loss": 0.2642,
+    "take_profit": 2.57,
+    "risk": 0.657,
+    "hold_max": 39,
     "assets": [
      "AAPL",
      "AMZN",
      "BTC-USD",
-     "DIA",
-     "GLD",
-     "GOOGL",
      "IWM",
      "META",
-     "SOL-USD",
-     "TLT",
-     "TSLA",
-     "XLE",
-     "XLF",
-     "XLK"
-    ]
+     "TSLA"
+    ],
+    "news_mode": "follow",
+    "news_threshold": 0.24
    },
    "cash": 20.0,
    "born": "2026-12-05",
@@ -94,34 +87,31 @@
    "history": []
   },
   {
-   "id": "bot-1unvl",
+   "id": "bot-266ha",
    "genome": {
-    "strategy": "trend",
-    "lookback": 3,
-    "lookback2": 188,
-    "entry": 0.0127,
-    "stop_loss": 0.3258,
-    "take_profit": 0.4265,
+    "strategy": "hold",
+    "lookback": 120,
+    "lookback2": 200,
+    "entry": 0.0777,
+    "stop_loss": 0.2326,
+    "take_profit": 0.4455,
     "risk": 1.0,
-    "hold_max": 17,
+    "hold_max": 8,
     "news_mode": "contrarian",
-    "news_threshold": 1.0346,
+    "news_threshold": 0.3842,
     "assets": [
      "AAPL",
-     "AMZN",
      "BTC-USD",
-     "DIA",
      "GLD",
-     "GOOGL",
      "IWM",
      "META",
+     "MSFT",
      "NVDA",
+     "QQQ",
      "SOL-USD",
      "TLT",
      "TSLA",
-     "XLE",
-     "XLF",
-     "XLK"
+     "XLF"
     ]
    },
    "cash": 20.0,
@@ -138,7 +128,7 @@
   }
  ],
  "events": [
-  "2026-12-05: released bot-sk0jq, bot-yygzy, bot-1unvl with $20 each"
+  "2026-12-05: released bot-lnxb8, bot-rdqs8, bot-266ha with $20 each"
  ],
  "last_prices": {}
 }
