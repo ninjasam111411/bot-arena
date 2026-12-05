@@ -33,13 +33,20 @@ jobs:
         run: |
           ARGS="--budget-hours 5.4 --total-hours ${{ inputs.total_hours }}"
           if [ "${{ inputs.restart }}" = "true" ]; then ARGS="$ARGS --restart"; fi
-          python marathon.py $ARGS | tee marathon_output.txt
-          tail -40 marathon_output.txt >> $GITHUB_STEP_SUMMARY
+          set +e
+          python -u marathon.py $ARGS 2>&1 | tee marathon_output.txt
+          status=${PIPESTATUS[0]}
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          tail -60 marathon_output.txt >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          exit $status
       - name: Save progress
+        if: always()
         run: |
           git config user.name "bot-arena"
           git config user.email "bot-arena@users.noreply.github.com"
-          git add state docs
+          git status --short
+          git add state docs || true
           git commit -m "Marathon progress" || echo "nothing to commit"
           git pull --rebase && git push
       - name: Keep going if not finished
