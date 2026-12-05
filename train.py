@@ -13,6 +13,7 @@ from pathlib import Path
 
 from arena import report
 from arena.engine import Bot, new_id
+from arena.news import news_signal
 from arena.sim import download_prices, load_prices, train, validate
 
 ROOT = Path(__file__).resolve().parent
@@ -29,14 +30,18 @@ def main():
     prices = load_prices() if args.offline else download_prices(cfg)
     print(f"Prices: {len(prices)} days, {prices.index[0].date()} to {prices.index[-1].date()}")
 
-    final, best_hist = train(cfg, prices)
-    top = [g for _, g in final]
-    print("\nTop trained bots (avg ending balance from $20, 1-year runs):")
-    for f, g in final[:5]:
-        print(f"  ${f:6.2f}  {g['strategy']:<15} lookback {g['lookback']:>3}  "
-              f"stop {g['stop_loss']:.0%}  target {g['take_profit']:.0%}  {len(g['assets'])} assets")
+    news_z = news_signal(prices.index)
+    have_news = int(news_z.notna().sum())
+    print(f"News mood data: {have_news} days" + ("" if have_news else " (none yet - news genes stay neutral)"))
 
-    bots, pool, events, last, bench = validate(cfg, prices, top)
+    final, best_hist = train(cfg, prices, news_z=news_z)
+    top = [g for _, g in final]
+    print("\nBots chosen for release (score = typical ending $ x how often they made money):")
+    for f, g in final[:cfg["starting_bots"]]:
+        print(f"  {f:6.2f}  {g['strategy']:<15} lookback {g['lookback']:>3}  stop {g['stop_loss']:.0%}  "
+              f"target {g['take_profit']:.0%}  {len(g['assets'])} assets  news {g.get('news_mode', 'off')}")
+
+    bots, pool, events, last, bench = validate(cfg, prices, top, news_z=news_z)
     money_in = cfg["starting_money_per_bot"] * cfg["starting_bots"]
     final_total = sum(b.equity(last) for b in bots if b.alive) + pool
     print(f"\nTest on unseen data from {cfg['validate_start']}: ${money_in:.0f} -> ${final_total:.2f} "
@@ -45,7 +50,8 @@ def main():
 
     training = {
         "trained_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-        "train_period": f"{prices.index[0].date()} to {cfg['train_end']}",
+        "train_period": f"learn {prices.index[0].date()} to {cfg['select_start']}, pick on {cfg['select_start']} to {cfg['train_end']}",
+        "news_days": have_news,
         "test_period": f"{cfg['validate_start']} to {prices.index[-1].date()}",
         "best_by_generation": best_hist,
         "top_genomes": [{"fitness": round(f, 2), "genome": g} for f, g in final],

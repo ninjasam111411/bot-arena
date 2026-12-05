@@ -6,26 +6,41 @@
   "donation_amount": 20.0,
   "min_order": 1.0,
   "trading_cost": 0.002,
-
   "universe": [
-    "SPY", "QQQ", "IWM", "DIA", "GLD", "TLT", "XLE", "XLK", "XLF",
-    "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA",
-    "BTC-USD", "ETH-USD", "SOL-USD"
+    "SPY",
+    "QQQ",
+    "IWM",
+    "DIA",
+    "GLD",
+    "TLT",
+    "XLE",
+    "XLK",
+    "XLF",
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "AMZN",
+    "GOOGL",
+    "META",
+    "TSLA",
+    "BTC-USD",
+    "ETH-USD",
+    "SOL-USD"
   ],
-
   "data_start": "2016-01-01",
   "train_end": "2023-12-31",
   "validate_start": "2024-01-01",
-
   "training": {
-    "population": 60,
-    "generations": 25,
-    "windows_per_genome": 6,
-    "window_days": 252,
-    "elite": 8,
+    "population": 80,
+    "generations": 30,
+    "windows_per_genome": 10,
+    "window_days": 126,
+    "elite": 10,
+    "finalists": 20,
     "seed": 7
   },
-
   "mode": "alpaca_paper",
-  "_mode_help": "dryrun = pretend trades at real prices (no account needed). alpaca_paper = Alpaca fake-money account. alpaca_live = REAL money (also needs the ALLOW_LIVE secret set to yes)."
+  "_mode_help": "dryrun = pretend trades at real prices (no account needed). alpaca_paper = Alpaca fake-money account. alpaca_live = REAL money (also needs the ALLOW_LIVE secret set to yes).",
+  "select_start": "2022-01-01",
+  "news_start": "2016-01-01"
 }

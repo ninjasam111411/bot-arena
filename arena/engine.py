@@ -33,6 +33,10 @@ def random_genome(rng: random.Random, universe: list[str]) -> dict:
         "risk": round(rng.uniform(0.3, 1.0), 3),
         "hold_max": rng.randint(1, 60),
         "assets": sorted(rng.sample(universe, k)),
+        # news mood: off = ignore, follow = only buy when news is upbeat,
+        # contrarian = only buy when news is gloomy ("buy the fear")
+        "news_mode": rng.choice(["off", "off", "follow", "contrarian"]),
+        "news_threshold": round(rng.uniform(0.0, 1.5), 3),
     }
 
 
@@ -54,6 +58,10 @@ def mutate(genome: dict, rng: random.Random, universe: list[str], strength: floa
     g["take_profit"] = nudge(g["take_profit"], 0.03, 1.5)
     g["risk"] = nudge(g["risk"], 0.2, 1.0)
     g["hold_max"] = nudge_int(g["hold_max"], 1, 90)
+    if rng.random() < 0.1:
+        g["news_mode"] = rng.choice(["off", "follow", "contrarian"])
+    g["news_threshold"] = nudge(g.get("news_threshold", 0.5), 0.0, 2.5)
+    g.setdefault("news_mode", "off")
     if rng.random() < 0.3:  # add or drop one asset it is allowed to trade
         assets = set(g["assets"])
         if rng.random() < 0.5 and len(assets) > 2:
@@ -139,7 +147,16 @@ def score_frame(prices: pd.DataFrame, genome: dict) -> pd.DataFrame:
     raise ValueError(s)
 
 
-def decide(bot: Bot, scores: dict[str, float], prices: dict[str, float], cfg: dict):
+def news_allows_buy(genome: dict, news_z: float | None) -> bool:
+    mode = genome.get("news_mode", "off")
+    if mode == "off" or news_z is None or np.isnan(news_z):
+        return True  # no news data -> news genes stay neutral
+    thr = genome.get("news_threshold", 0.5)
+    return news_z > thr if mode == "follow" else news_z < -thr
+
+
+def decide(bot: Bot, scores: dict[str, float], prices: dict[str, float], cfg: dict,
+           news_z: float | None = None):
     """Return ('sell', symbol) / ('buy', symbol, dollars) / None for today."""
     g = bot.genome
     if bot.position:
@@ -154,6 +171,8 @@ def decide(bot: Bot, scores: dict[str, float], prices: dict[str, float], cfg: di
             return ("sell", pos["symbol"])
         return None
 
+    if not news_allows_buy(g, news_z):
+        return None
     best, best_score = None, 0.0
     for sym in g["assets"]:
         sc = scores.get(sym, np.nan)

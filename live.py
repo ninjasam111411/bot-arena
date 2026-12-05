@@ -15,6 +15,7 @@ import pandas as pd
 
 from arena import report
 from arena.engine import Bot, apply_fill, check_death, decide, monthly_cycle, score_frame
+from arena.news import collect, news_signal
 
 ROOT = Path(__file__).resolve().parent
 STATE = ROOT / "state" / "arena.json"
@@ -130,6 +131,12 @@ def main():
     events = []
     log = lambda m: (print(m), events.append(f"{today}: {m}"))
     hist = fetch_prices(cfg["universe"])
+    try:  # top up the last few days of news mood (needs NYT_API_KEY)
+        collect(str(hist.index[-90].date()), max_calls=15, newest_first=True)
+    except Exception as e:
+        print(f"News update skipped: {e}")
+    nz = news_signal(hist.index).iloc[-1]
+    news_z = None if pd.isna(nz) else float(nz)
     latest = {k: float(v) for k, v in hist.iloc[-1].items() if not np.isnan(v)}
     broker = pick_broker(cfg.get("mode", "dryrun"), latest, log)
     state["mode"] = broker.name
@@ -141,7 +148,7 @@ def main():
         if b.position:
             b.position["days"] += 1
         scores = {k: float(v) for k, v in score_frame(hist, b.genome).iloc[-1].items()}
-        act = decide(b, scores, latest, cfg)
+        act = decide(b, scores, latest, cfg, news_z)
         if act and broker.can_trade(act[1]):
             try:
                 if act[0] == "buy":

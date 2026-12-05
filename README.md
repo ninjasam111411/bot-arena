@@ -17,7 +17,24 @@ Each bot has DNA that says:
 - **Settings:** how far back it looks, when it buys, stop-loss %, take-profit %, how much of its cash it uses per trade, and the longest it will hold
 - **Assets it's allowed to trade:** any mix of stocks, ETFs, and crypto from `config.json`
 
+- **News mood (optional gene):** ignore the news, only buy when business news is more upbeat than usual ("follow"), or only buy when it's gloomier than usual ("contrarian", buying the fear)
+
 A bot holds one thing at a time, or cash.
+
+## How training works (made hard on purpose)
+
+1. **Learn (2016–2021):** each bot is tested on many random 6-month stretches, including the 2018 drop and the 2020 crash. It scores well only if it makes money in **most** stretches, not one lucky one.
+2. **Pick (2022–2023):** the finalists are re-scored on data they never learned from. The 3 best bots that are **different from each other** win.
+3. **Test (2024–today):** the full arena rules run on unseen data and get compared with just holding SPY.
+
+## News mood (NYT)
+
+The workflow **0 - Collect news mood** uses the New York Times' official Article Search API. It reads business headlines and summaries for each day, scores how positive or negative they are, and saves **one number per day** in `data/news.csv`. No article text is stored.
+
+- Get a free key at developer.nytimes.com: create an app and enable the Article Search API.
+- Add it as the repo secret `NYT_API_KEY`.
+- The full history (about 2,700 days) takes 2–3 nightly runs to collect because of NYT's daily limits. After that it just adds each new day.
+- Then re-run training with **release** and **force** checked, so the bots can learn from the news.
 
 ## Setup (one time, about 10 minutes)
 

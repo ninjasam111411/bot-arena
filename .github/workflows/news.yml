@@ -1,0 +1,40 @@
+name: 0 - Collect news mood (NYT)
+
+on:
+  schedule:
+    - cron: "15 6 * * *"   # nightly; fills in history a chunk at a time, then keeps it current
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: arena
+  cancel-in-progress: false
+
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Collect NYT business headlines -> daily mood score
+        env:
+          NYT_API_KEY: ${{ secrets.NYT_API_KEY }}
+        run: |
+          python -c "
+          import json; from arena.news import collect
+          cfg = json.load(open('config.json'))
+          collect(cfg['news_start'], max_calls=1500, newest_first=True)
+          "
+      - name: Save
+        run: |
+          git config user.name "bot-arena"
+          git config user.email "bot-arena@users.noreply.github.com"
+          git add data/news.csv || true
+          git commit -m "News mood update" || echo "nothing to commit"
+          git pull --rebase && git push
