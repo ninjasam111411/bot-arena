@@ -83,11 +83,12 @@ def run_bots(bots: list[Bot], prices: pd.DataFrame, cache: ScoreCache, cfg: dict
 
 def robust_score(endings: list[float], start_money: float) -> float:
     """Reward bots that do well in MOST periods, not one lucky stretch.
-    median ending balance x sqrt(share of periods that made money)."""
+    Typical (median) ending balance, nudged up by how often it made money.
+    Sitting in cash is allowed: it keeps half credit for its $20."""
     if not endings:
         return 0.0
     wins = sum(e > start_money * 1.01 for e in endings) / len(endings)
-    return float(np.median(endings)) * (wins ** 0.5)
+    return float(np.median(endings)) * (0.5 + 0.5 * wins)
 
 
 def fitness(genome: dict, prices, cache, cfg, starts: list[int], w: int, news=None) -> float:

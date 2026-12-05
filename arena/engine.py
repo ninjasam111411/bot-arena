@@ -12,7 +12,7 @@ from dataclasses import dataclass, field, asdict
 import numpy as np
 import pandas as pd
 
-STRATEGIES = ["momentum", "mean_reversion", "trend", "breakout"]
+STRATEGIES = ["momentum", "mean_reversion", "trend", "breakout", "hold"]
 
 
 # ---------------------------------------------------------------- genome ----
@@ -29,7 +29,7 @@ def random_genome(rng: random.Random, universe: list[str]) -> dict:
         "lookback2": rng.randint(20, 200),
         "entry": round(rng.uniform(0.0, 0.15), 4),
         "stop_loss": round(rng.uniform(0.02, 0.30), 4),
-        "take_profit": round(rng.uniform(0.03, 1.0), 4),
+        "take_profit": round(rng.uniform(0.03, 3.0), 4),
         "risk": round(rng.uniform(0.3, 1.0), 3),
         "hold_max": rng.randint(1, 60),
         "assets": sorted(rng.sample(universe, k)),
@@ -54,8 +54,8 @@ def mutate(genome: dict, rng: random.Random, universe: list[str], strength: floa
     g["lookback"] = nudge_int(g["lookback"], 3, 120)
     g["lookback2"] = nudge_int(g["lookback2"], 20, 200)
     g["entry"] = nudge(g["entry"], 0.0, 0.3)
-    g["stop_loss"] = nudge(g["stop_loss"], 0.02, 0.4)
-    g["take_profit"] = nudge(g["take_profit"], 0.03, 1.5)
+    g["stop_loss"] = nudge(g["stop_loss"], 0.02, 0.6)
+    g["take_profit"] = nudge(g["take_profit"], 0.03, 5.0)
     g["risk"] = nudge(g["risk"], 0.2, 1.0)
     g["hold_max"] = nudge_int(g["hold_max"], 1, 90)
     if rng.random() < 0.1:
@@ -140,6 +140,10 @@ def score_frame(prices: pd.DataFrame, genome: dict) -> pd.DataFrame:
         fast, slow = min(lb, lb2), max(lb, lb2) + 1
         raw = prices.rolling(fast).mean() / prices.rolling(slow).mean() - 1
         return raw - e / 3
+    if s == "hold":
+        # pick the asset with the best long-run climb, then just sit on it
+        raw = prices / prices.shift(lb) - 1
+        return raw - e
     if s == "breakout":
         prev_high = prices.shift(1).rolling(lb).max()
         raw = prices / prev_high - 1
@@ -165,6 +169,10 @@ def decide(bot: Bot, scores: dict[str, float], prices: dict[str, float], cfg: di
         if p is None or np.isnan(p):
             return None
         change = p / pos["entry_price"] - 1
+        if g["strategy"] == "hold":  # patient: only the safety stop or a huge win ends it
+            if change <= -g["stop_loss"] or change >= g["take_profit"]:
+                return ("sell", pos["symbol"])
+            return None
         sc = scores.get(pos["symbol"], np.nan)
         if (change <= -g["stop_loss"] or change >= g["take_profit"]
                 or pos["days"] >= g["hold_max"] or not (sc > 0)):

@@ -13,7 +13,7 @@ Your total money in stays at **$60** (3 bots × $20). Nothing else is ever added
 ## How the bots "think"
 
 Each bot has DNA that says:
-- **Strategy:** momentum (buy what's rising), mean reversion (buy dips), trend (fast average above slow average), or breakout (new highs)
+- **Strategy:** momentum (buy what's rising), mean reversion (buy dips), trend (fast average above slow average), or breakout (new highs), or hold (buy the strongest asset and sit on it for months)
 - **Settings:** how far back it looks, when it buys, stop-loss %, take-profit %, how much of its cash it uses per trade, and the longest it will hold
 - **Assets it's allowed to trade:** any mix of stocks, ETFs, and crypto from `config.json`
 
