@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .engine import (Bot, apply_fill, check_death, crossover, decide, monthly_cycle, mutate,
+from .engine import (STRATEGIES, Bot, apply_fill, check_death, crossover, decide, monthly_cycle, mutate,
                      new_id, random_genome, score_frame)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -102,10 +102,14 @@ def fitness(genome: dict, prices, cache, cfg, starts: list[int], w: int, news=No
 
 
 def _different(g, chosen):
+    """Different strategy, or same strategy but clearly different settings/assets."""
     for c in chosen:
+        if g["strategy"] != c["strategy"]:
+            continue
         a, b = set(g["assets"]), set(c["assets"])
         jac = len(a & b) / max(1, len(a | b))
-        if g["strategy"] == c["strategy"] and jac > 0.6:
+        lb_gap = abs(g["lookback"] - c["lookback"]) / max(g["lookback"], c["lookback"])
+        if jac > 0.6 and lb_gap < 0.4 and g.get("news_mode") == c.get("news_mode"):
             return False
     return True
 
@@ -155,6 +159,19 @@ def train(cfg: dict, prices: pd.DataFrame, log=print, news_z: pd.Series | None =
     starts = [rng.randint(lo, hi) for _ in range(tr["windows_per_genome"] * 2)]
     finalists = sorted(((fitness(g, train_px, cache, cfg, starts, w, news), g) for g in pop),
                        key=lambda x: x[0], reverse=True)[: tr["finalists"]]
+    # the population tends to converge on one idea, so also train a small
+    # separate group for each strategy and add its champion to the finalists
+    for strat in STRATEGIES:
+        group = [dict(random_genome(rng, uni), strategy=strat) for _ in range(20)]
+        for _ in range(8):
+            st = [rng.randint(lo, hi) for _ in range(tr["windows_per_genome"])]
+            ranked = sorted(group, key=lambda g: fitness(g, train_px, cache, cfg, st, w, news), reverse=True)
+            keep = ranked[:5]
+            group = keep + [mutate(rng.choice(keep), rng, uni) for _ in range(15)]
+            for g in group:
+                g["strategy"] = strat
+        champ = group[0]
+        finalists.append((fitness(champ, train_px, cache, cfg, starts, w, news), champ))
     # selection on unseen 2022-2023 half-years
     n = len(train_px)
     half = (n - sel_i) // 4
