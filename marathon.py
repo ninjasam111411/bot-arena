@@ -142,7 +142,18 @@ def main():
                         "spy_benchmark": bench, "money_in": money_in}
         print(f"Real test (unseen 2024-now): ${money_in:.0f} -> ${total:.2f}   "
               f"current bots: ${current:.2f}   SPY: ${bench:.2f}")
-        if total > current and not args.no_release:
+        live_now = False
+        if arena_file.exists():
+            cur = json.loads(arena_file.read_text())
+            live_now = cur.get("mode") == "alpaca_live" or any(
+                b.get("alive") and b.get("position") for b in cur["bots"]) and cur.get("mode") != "dryrun"
+        if total > current and live_now:
+            (ROOT / "state" / "candidates.json").write_text(json.dumps(
+                {"saved": now(), "test_total": round(total, 2), "genomes": top[:10]}, indent=1))
+            ck["released"] = False
+            print("Better, but the arena is trading with an account -> saved to state/candidates.json "
+                  "instead of replacing bots that hold real positions.")
+        elif total > current and not args.no_release:
             today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
             fresh = [Bot(id=new_id(rng), genome=g, cash=cfg["starting_money_per_bot"], born=today)
                      for g in top[: cfg["starting_bots"]]]

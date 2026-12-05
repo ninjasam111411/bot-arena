@@ -70,7 +70,11 @@ def main():
 
     arena_file = ROOT / "state" / "arena.json"
     if args.release:
-        if arena_file.exists() and not args.force:
+        cur = json.loads(arena_file.read_text()) if arena_file.exists() else {}
+        if cur.get("mode") == "alpaca_live":
+            print("\nThe arena is trading REAL money. Not replacing it automatically - "
+                  "sell everything in Alpaca first, then set mode back to alpaca_paper to re-release.")
+        elif arena_file.exists() and not args.force:
             print("\nAn arena is already running. Use --force to replace it.")
         else:
             rng = random.Random()
