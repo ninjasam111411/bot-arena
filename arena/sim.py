@@ -214,6 +214,17 @@ def train(cfg: dict, prices: pd.DataFrame, log=print, news_z: pd.Series | None =
             else:
                 pop.append(random_genome(rng, uni))
 
+    return select_from(pop, cfg, train_px, cache, news, rng, log), best_hist
+
+
+def select_from(pop, cfg, train_px, cache, news, rng, log=print):
+    """Shrink a trained population to finalists, then pick on unseen 2022-2023."""
+    tr = cfg["training"]
+    uni = cfg["universe"]
+    w = tr["window_days"]
+    rounds = tr["windows_per_genome"]
+    sel_i = int(train_px.index.searchsorted(pd.Timestamp(cfg["select_start"])))
+    lo, hi = 200, sel_i - w - 1
     # finalists from the main population + the champion of a small group per strategy
     sc = survival_scores(pop, train_px, cache, cfg, rounds * 2, w, lo, hi, rng, news)
     finalists = [g for _, g in sorted(zip(sc, pop), key=lambda x: x[0], reverse=True)[: tr["finalists"]]]
@@ -240,7 +251,7 @@ def train(cfg: dict, prices: pd.DataFrame, log=print, news_z: pd.Series | None =
             chosen.append(g)
             ordered.append((s_, g))
     ordered += [(s_, g) for s_, g in picked if not any(g is c for c in chosen)]
-    return ordered, best_hist
+    return ordered
 
 
 def validate(cfg: dict, prices: pd.DataFrame, genomes: list[dict], seed: int = 1,

@@ -27,6 +27,15 @@ A bot holds one thing at a time, or cash.
 2. **Pick (2022–2023):** the finalists are re-scored on data they never learned from. The 3 best bots that are **different from each other** win.
 3. **Test (2024–today):** the full arena rules run on unseen data and get compared with just holding SPY.
 
+## Marathon training (random worlds)
+
+Workflow **3 - Marathon training** trains for many hours (default 24) in made-up market histories. Each world is built from shuffled chunks of real price moves, then hit with random events: crashes, rallies, single-stock shocks, wild-swing periods, flash crashes, slow bear markets, and news shocks (where the market might react, ignore the news, or do the opposite).
+
+- A quarter of the rounds use real 2016–2021 history so the bots stay grounded.
+- Progress is saved every 10 minutes. GitHub limits a run to 6 hours, so the workflow restarts itself until the total is reached.
+- At the end the bots are tested on real 2024–today data. They're released **only if they beat the bots running now**.
+- Cost: a private repo gets 2,000 free GitHub Actions minutes a month, and 24 hours uses about 1,440 of them. If you run out, GitHub just pauses runs until next month. It doesn't charge you unless you've added a payment method and a spending limit.
+
 ## News mood (NYT)
 
 The workflow **0 - Collect news mood** uses the New York Times' official Article Search API. It reads business headlines and summaries for each day, scores how positive or negative they are, and saves **one number per day** in `data/news.csv`. No article text is stored.

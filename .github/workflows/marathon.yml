@@ -1,0 +1,55 @@
+name: 3 - Marathon training (random worlds)
+
+on:
+  workflow_dispatch:
+    inputs:
+      total_hours:
+        description: "Total hours of training (split into back-to-back runs of ~5.5h)"
+        default: "24"
+      restart:
+        description: "Start a brand-new marathon (throws away saved progress)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: marathon
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Train in random worlds
+        run: |
+          ARGS="--budget-hours 5.4 --total-hours ${{ inputs.total_hours }}"
+          if [ "${{ inputs.restart }}" = "true" ]; then ARGS="$ARGS --restart"; fi
+          python marathon.py $ARGS | tee marathon_output.txt
+          tail -40 marathon_output.txt >> $GITHUB_STEP_SUMMARY
+      - name: Save progress
+        run: |
+          git config user.name "bot-arena"
+          git config user.email "bot-arena@users.noreply.github.com"
+          git add state docs
+          git commit -m "Marathon progress" || echo "nothing to commit"
+          git pull --rebase && git push
+      - name: Keep going if not finished
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f marathon_done.txt ] && [ "$(cat marathon_done.txt)" = "no" ]; then
+            gh workflow run marathon.yml -f total_hours=${{ inputs.total_hours }} -f restart=false
+            echo "Started the next leg."
+          else
+            echo "Marathon finished (or stopped)."
+          fi
