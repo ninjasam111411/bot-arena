@@ -37,6 +37,8 @@ def random_genome(rng: random.Random, universe: list[str]) -> dict:
         # contrarian = only buy when news is gloomy ("buy the fear")
         "news_mode": rng.choice(["off", "off", "follow", "contrarian"]),
         "news_threshold": round(rng.uniform(0.0, 1.5), 3),
+        # how much money before this bot spends $20 building a child bot
+        "reproduce_at": round(rng.uniform(40, 120), 2),
     }
 
 
@@ -62,6 +64,7 @@ def mutate(genome: dict, rng: random.Random, universe: list[str], strength: floa
         g["news_mode"] = rng.choice(["off", "follow", "contrarian"])
     g["news_threshold"] = nudge(g.get("news_threshold", 0.5), 0.0, 2.5)
     g.setdefault("news_mode", "off")
+    g["reproduce_at"] = nudge(g.get("reproduce_at", 40.0), 40.0, 300.0)
     if rng.random() < 0.3:  # add or drop one asset it is allowed to trade
         assets = set(g["assets"])
         if rng.random() < 0.5 and len(assets) > 2:
@@ -253,24 +256,37 @@ def monthly_cycle(bots: list[Bot], pool: float, prices: dict, date: str,
         events.append(f"{worst.id} deleted: worst profit this month (${left:.2f} back to the pool)")
         alive = alive[:-1]
 
-    for b in alive:
-        eq = b.equity(prices)
-        if eq >= cfg["donation_threshold"]:
-            amt = cfg["donation_amount"]
-            if b.cash < amt and b.position:  # sell part of the position to free cash
+    # Rich bots build their OWN new bots: a child that copies the parent with
+    # small changes, paid for with $20 of the parent's money. Each bot's DNA
+    # decides how rich it must be first ("reproduce_at"), so evolution learns
+    # whether making kids is worth it.
+    start_money = cfg["starting_money_per_bot"]
+    max_kids = cfg.get("max_children_per_month", 2)
+    cap = cfg.get("max_bots", 30)
+    for b in list(alive):
+        need_at = max(b.genome.get("reproduce_at", cfg["donation_threshold"]), 2 * start_money)
+        kids = 0
+        while (kids < max_kids and b.equity(prices) >= need_at and b.equity(prices) - start_money >= start_money
+               and sum(x.alive for x in bots) < cap):
+            if b.cash < start_money and b.position:  # sell part of the position to free cash
                 sym = b.position["symbol"]
-                need = (amt - b.cash) / (1 - cost)
+                need = (start_money - b.cash) / (1 - cost)
                 sell_qty = min(b.position["qty"], need / prices[sym])
                 fill_px = seller(b, sym, sell_qty)
                 b.position["qty"] -= sell_qty
                 b.cash += sell_qty * fill_px * (1 - cost)
                 if b.position["qty"] <= 1e-9:
                     b.position = None
-            give = min(amt, b.cash)
-            b.cash -= give
-            b.donated += give
-            pool += give
-            events.append(f"{b.id} donated ${give:.2f}")
+            if b.cash < start_money - 1e-6:
+                break
+            b.cash -= start_money
+            b.donated += start_money
+            ret = b.equity(prices) / max(b.month_start, 0.01) - 1
+            child = Bot(id=new_id(rng), genome=mutate(b.genome, rng, universe, smart_strength(ret)),
+                        cash=start_money, born=date, parent=b.id, generation=b.generation + 1)
+            bots.append(child)
+            kids += 1
+            events.append(f"{b.id} built its own new bot {child.id} with $20 of its profit")
 
     best_ret = best.equity(prices) / max(best.month_start, 0.01) - 1
     strength = smart_strength(best_ret)
