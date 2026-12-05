@@ -1,0 +1,118 @@
+{
+ "mode": "alpaca_paper",
+ "started": "2026-12-05",
+ "updated": "2026-12-05",
+ "pool": 0.0,
+ "money_in": 60.0,
+ "last_month": null,
+ "last_run": null,
+ "bots": [
+  {
+   "id": "bot-9iosp",
+   "genome": {
+    "strategy": "trend",
+    "lookback": 10,
+    "lookback2": 140,
+    "entry": 0.0996,
+    "stop_loss": 0.4,
+    "take_profit": 0.4061,
+    "risk": 1.0,
+    "hold_max": 23,
+    "assets": [
+     "AMZN",
+     "BTC-USD",
+     "IWM",
+     "META",
+     "SOL-USD",
+     "SPY",
+     "TSLA",
+     "XLE",
+     "XLF"
+    ]
+   },
+   "cash": 20.0,
+   "born": "2026-12-05",
+   "parent": null,
+   "generation": 0,
+   "alive": true,
+   "died": null,
+   "death_reason": null,
+   "position": null,
+   "donated": 0.0,
+   "month_start": 20.0,
+   "history": []
+  },
+  {
+   "id": "bot-zt34l",
+   "genome": {
+    "strategy": "trend",
+    "lookback": 18,
+    "lookback2": 157,
+    "entry": 0.1515,
+    "stop_loss": 0.3469,
+    "take_profit": 0.3406,
+    "risk": 1.0,
+    "hold_max": 16,
+    "assets": [
+     "AMZN",
+     "BTC-USD",
+     "IWM",
+     "META",
+     "SOL-USD",
+     "SPY",
+     "TSLA",
+     "XLE"
+    ]
+   },
+   "cash": 20.0,
+   "born": "2026-12-05",
+   "parent": null,
+   "generation": 0,
+   "alive": true,
+   "died": null,
+   "death_reason": null,
+   "position": null,
+   "donated": 0.0,
+   "month_start": 20.0,
+   "history": []
+  },
+  {
+   "id": "bot-2s11u",
+   "genome": {
+    "strategy": "trend",
+    "lookback": 10,
+    "lookback2": 200,
+    "entry": 0.2727,
+    "stop_loss": 0.4,
+    "take_profit": 0.278,
+    "risk": 1.0,
+    "hold_max": 19,
+    "assets": [
+     "AMZN",
+     "BTC-USD",
+     "IWM",
+     "META",
+     "SOL-USD",
+     "SPY",
+     "TSLA",
+     "XLE"
+    ]
+   },
+   "cash": 20.0,
+   "born": "2026-12-05",
+   "parent": null,
+   "generation": 0,
+   "alive": true,
+   "died": null,
+   "death_reason": null,
+   "position": null,
+   "donated": 0.0,
+   "month_start": 20.0,
+   "history": []
+  }
+ ],
+ "events": [
+  "2026-12-05: released bot-9iosp, bot-zt34l, bot-2s11u with $20 each"
+ ],
+ "last_prices": {}
+}

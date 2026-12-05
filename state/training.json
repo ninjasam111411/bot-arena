@@ -1,0 +1,302 @@
+{
+ "trained_at": "2026-12-05 14:55 UTC",
+ "train_period": "2016-01-01 to 2023-12-31",
+ "test_period": "2024-01-01 to 2026-12-04",
+ "best_by_generation": [
+  81.89,
+  102.31,
+  76.21,
+  75.1,
+  255.65,
+  154.84,
+  71.39,
+  32.21,
+  152.47,
+  42.09,
+  120.41,
+  138.96,
+  94.45,
+  195.36,
+  327.11,
+  30.31,
+  108.04,
+  184.01,
+  184.02,
+  336.95,
+  223.4,
+  125.63,
+  76.24,
+  88.7,
+  237.67
+ ],
+ "top_genomes": [
+  {
+   "fitness": 247.6,
+   "genome": {
+    "strategy": "trend",
+    "lookback": 10,
+    "lookback2": 140,
+    "entry": 0.0996,
+    "stop_loss": 0.4,
+    "take_profit": 0.4061,
+    "risk": 1.0,
+    "hold_max": 23,
+    "assets": [
+     "AMZN",
+     "BTC-USD",
+     "IWM",
+     "META",
+     "SOL-USD",
+     "SPY",
+     "TSLA",
+     "XLE",
+     "XLF"
+    ]
+   }
+  },
+  {
+   "fitness": 232.31,
+   "genome": {
+    "strategy": "trend",
+    "lookback": 18,
+    "lookback2": 157,
+    "entry": 0.1515,
+    "stop_loss": 0.3469,
+    "take_profit": 0.3406,
+    "risk": 1.0,
+    "hold_max": 16,
+    "assets": [
+     "AMZN",
+     "BTC-USD",
+     "IWM",
+     "META",
+     "SOL-USD",
+     "SPY",
+     "TSLA",
+     "XLE"
+    ]
+   }
+  },
+  {
+   "fitness": 227.57,
+   "genome": {
+    "strategy": "trend",
+    "lookback": 10,
+    "lookback2": 200,
+    "entry": 0.2727,
+    "stop_loss": 0.4,
+    "take_profit": 0.278,
+    "risk": 1.0,
+    "hold_max": 19,
+    "assets": [
+     "AMZN",
+     "BTC-USD",
+     "IWM",
+     "META",
+     "SOL-USD",
+     "SPY",
+     "TSLA",
+     "XLE"
+    ]
+   }
+  },
+  {
+   "fitness": 201.74,
+   "genome": {
+    "strategy": "trend",
+    "lookback": 11,
+    "lookback2": 195,
+    "entry": 0.3,
+    "stop_loss": 0.3409,
+    "take_profit": 0.258,
+    "risk": 1.0,
+    "hold_max": 16,
+    "assets": [
+     "AMZN",
+     "BTC-USD",
+     "IWM",
+     "META",
+     "SOL-USD",
+     "SPY",
+     "TSLA",
+     "XLE"
+    ]
+   }
+  },
+  {
+   "fitness": 187.18,
+   "genome": {
+    "strategy": "trend",
+    "lookback": 18,
+    "lookback2": 173,
+    "entry": 0.1918,
+    "stop_loss": 0.3207,
+    "take_profit": 0.321,
+    "risk": 0.9976,
+    "hold_max": 16,
+    "assets": [
+     "AMZN",
+     "BTC-USD",
+     "IWM",
+     "SOL-USD",
+     "SPY",
+     "TSLA",
+     "XLE"
+    ]
+   }
+  },
+  {
+   "fitness": 167.14,
+   "genome": {
+    "strategy": "trend",
+    "lookback": 12,
+    "lookback2": 200,
+    "entry": 0.2479,
+    "stop_loss": 0.4,
+    "take_profit": 0.3602,
+    "risk": 1.0,
+    "hold_max": 20,
+    "assets": [
+     "AMZN",
+     "BTC-USD",
+     "IWM",
+     "META",
+     "SOL-USD",
+     "SPY",
+     "TSLA",
+     "XLE"
+    ]
+   }
+  },
+  {
+   "fitness": 165.07,
+   "genome": {
+    "strategy": "trend",
+    "lookback": 10,
+    "lookback2": 146,
+    "entry": 0.078,
+    "stop_loss": 0.3702,
+    "take_profit": 0.3243,
+    "risk": 1.0,
+    "hold_max": 24,
+    "assets": [
+     "AMZN",
+     "BTC-USD",
+     "IWM",
+     "META",
+     "SOL-USD",
+     "SPY",
+     "TSLA",
+     "XLE",
+     "XLF"
+    ]
+   }
+  },
+  {
+   "fitness": 158.23,
+   "genome": {
+    "strategy": "trend",
+    "lookback": 12,
+    "lookback2": 176,
+    "entry": 0.2913,
+    "stop_loss": 0.3435,
+    "take_profit": 0.449,
+    "risk": 1.0,
+    "hold_max": 20,
+    "assets": [
+     "AMZN",
+     "BTC-USD",
+     "IWM",
+     "META",
+     "NVDA",
+     "SOL-USD",
+     "SPY",
+     "TSLA",
+     "XLE",
+     "XLF"
+    ]
+   }
+  }
+ ],
+ "validation": {
+  "money_in": 60.0,
+  "final_total": 55.97,
+  "spy_benchmark": 94.92,
+  "born": 34,
+  "died": 35,
+  "events": [
+   "2024-02-01: bot-5by1a deleted as worst ($18.23 back to the pool)",
+   "2024-02-01: Not enough in the pool to clone bot-24yng (pool $18.23)",
+   "2024-03-01: bot-24yng deleted as worst ($25.33 back to the pool)",
+   "2024-03-01: bot-259ow born (clone of bot-ieqh5, tiny tweaks)",
+   "2024-03-01: bot-6mts5 born (new explorer)",
+   "2024-04-01: bot-6mts5 deleted as worst ($20.00 back to the pool)",
+   "2024-04-01: bot-26gk7 born (clone of bot-ieqh5, tiny tweaks)",
+   "2024-05-01: bot-26gk7 deleted as worst ($13.90 back to the pool)",
+   "2024-05-01: Not enough in the pool to clone bot-ieqh5 (pool $17.46)",
+   "2024-06-03: bot-259ow deleted as worst ($22.62 back to the pool)",
+   "2024-06-03: bot-9oz6w born (clone of bot-ieqh5, tiny tweaks)",
+   "2024-06-03: bot-0wa88 born (new explorer)",
+   "2024-07-01: bot-9oz6w deleted as worst ($17.00 back to the pool)",
+   "2024-07-01: Not enough in the pool to clone bot-ieqh5 (pool $17.08)",
+   "2024-08-01: bot-ieqh5 deleted as worst ($17.69 back to the pool)",
+   "2024-08-01: bot-fb2ar born (clone of bot-0wa88, big tweaks)",
+   "2024-09-02: bot-0wa88 deleted as worst ($19.54 back to the pool)",
+   "2024-09-02: bot-mqgq6 born (clone of bot-fb2ar, big tweaks)",
+   "2024-10-01: bot-mqgq6 deleted as worst ($19.96 back to the pool)",
+   "2024-10-01: bot-72o7b born (clone of bot-fb2ar, small tweaks)",
+   "2024-11-01: bot-fb2ar deleted as worst ($20.06 back to the pool)",
+   "2024-11-01: bot-qia9c born (clone of bot-72o7b, small tweaks)",
+   "2024-12-02: bot-qia9c deleted as worst ($20.26 back to the pool)",
+   "2024-12-02: bot-1m5gy born (clone of bot-72o7b, small tweaks)",
+   "2025-01-01: bot-72o7b deleted as worst ($20.05 back to the pool)",
+   "2025-01-01: bot-9w858 born (clone of bot-1m5gy, tiny tweaks)",
+   "2025-02-03: bot-9w858 deleted as worst ($19.89 back to the pool)",
+   "2025-02-03: bot-i9guc born (clone of bot-1m5gy, big tweaks)",
+   "2025-03-03: bot-i9guc deleted as worst ($19.77 back to the pool)",
+   "2025-03-03: bot-3rgcs born (clone of bot-1m5gy, big tweaks)",
+   "2025-04-01: bot-3rgcs deleted as worst ($20.19 back to the pool)",
+   "2025-04-01: bot-g1y8s born (clone of bot-1m5gy, small tweaks)",
+   "2025-05-01: bot-g1y8s deleted as worst ($20.16 back to the pool)",
+   "2025-05-01: bot-3hqn8 born (clone of bot-1m5gy, big tweaks)",
+   "2025-06-02: bot-3hqn8 deleted as worst ($20.04 back to the pool)",
+   "2025-06-02: bot-voytc born (clone of bot-1m5gy, big tweaks)",
+   "2025-07-01: bot-voytc deleted as worst ($20.31 back to the pool)",
+   "2025-07-01: bot-eebas born (clone of bot-1m5gy, small tweaks)",
+   "2025-08-01: bot-eebas deleted as worst ($19.81 back to the pool)",
+   "2025-08-01: bot-g6sin born (clone of bot-1m5gy, small tweaks)",
+   "2025-09-01: bot-g6sin deleted as worst ($19.81 back to the pool)",
+   "2025-09-01: bot-pqe21 born (clone of bot-1m5gy, small tweaks)",
+   "2025-10-01: bot-pqe21 deleted as worst ($20.44 back to the pool)",
+   "2025-10-01: bot-iiqrz born (clone of bot-1m5gy, small tweaks)",
+   "2025-11-03: bot-iiqrz deleted as worst ($19.90 back to the pool)",
+   "2025-11-03: bot-0v9ro born (clone of bot-1m5gy, big tweaks)",
+   "2025-12-01: bot-0v9ro deleted as worst ($20.14 back to the pool)",
+   "2025-12-01: bot-3fh6y born (clone of bot-1m5gy, small tweaks)",
+   "2026-01-01: bot-3fh6y deleted as worst ($19.65 back to the pool)",
+   "2026-01-01: bot-qgrfi born (clone of bot-1m5gy, big tweaks)",
+   "2026-02-02: bot-qgrfi deleted as worst ($19.53 back to the pool)",
+   "2026-02-02: bot-2i5nh born (clone of bot-1m5gy, small tweaks)",
+   "2026-03-02: bot-2i5nh deleted as worst ($20.04 back to the pool)",
+   "2026-03-02: bot-8mrtq born (clone of bot-1m5gy, small tweaks)",
+   "2026-04-01: bot-8mrtq deleted as worst ($20.17 back to the pool)",
+   "2026-04-01: bot-bha8s born (clone of bot-1m5gy, small tweaks)",
+   "2026-05-01: bot-bha8s deleted as worst ($20.33 back to the pool)",
+   "2026-05-01: bot-zv5hy born (clone of bot-1m5gy, small tweaks)",
+   "2026-06-01: bot-zv5hy deleted as worst ($20.40 back to the pool)",
+   "2026-06-01: bot-tk27m born (clone of bot-1m5gy, small tweaks)",
+   "2026-07-01: bot-tk27m deleted as worst ($19.52 back to the pool)",
+   "2026-07-01: bot-b0jzr born (clone of bot-1m5gy, big tweaks)",
+   "2026-08-03: bot-b0jzr deleted as worst ($19.67 back to the pool)",
+   "2026-08-03: bot-36cr6 born (clone of bot-1m5gy, small tweaks)",
+   "2026-09-01: bot-36cr6 deleted as worst ($19.53 back to the pool)",
+   "2026-09-01: bot-ee7x3 born (clone of bot-1m5gy, big tweaks)",
+   "2026-10-01: bot-ee7x3 deleted as worst ($20.21 back to the pool)",
+   "2026-10-01: bot-voqpb born (clone of bot-1m5gy, small tweaks)",
+   "2026-11-02: bot-voqpb deleted as worst ($19.82 back to the pool)",
+   "2026-11-02: bot-7kii2 born (clone of bot-1m5gy, small tweaks)",
+   "2026-12-01: bot-7kii2 deleted as worst ($19.85 back to the pool)",
+   "2026-12-01: bot-c572v born (clone of bot-1m5gy, big tweaks)"
+  ]
+ }
+}
