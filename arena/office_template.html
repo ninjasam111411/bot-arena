@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bot Arena Office</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful but honest, a toy office you check on like a pet
+   IDEA: a little trading floor seen through glass; every bot has a desk
+   PICTURE: the office itself, desks, robots, glowing monitors, city at the window
+   COLOUR and TYPE: night-blue window, warm wood floor, robot colours by strategy; Fredoka + Nunito
+   LAYOUT: top bar of totals, office scene, slide-in profile panel, former staff wall */
+:root{color-scheme:light dark;--bg:light-dark(#f4efe6,#14161d);--ink:light-dark(#1f2230,#eef0f6);--mut:light-dark(#6b6f80,#9aa0b4);--card:light-dark(#fffaf2,#1d2029);--line:light-dark(#e3dccf,#2c303c);--up:#16a36a;--down:#e5484d;--wood:light-dark(#d9b48a,#5a4330);--wood2:light-dark(#cfa679,#4d3928);--wall:light-dark(#e9e2d4,#232633);--sky:#1b2a4a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.f{font-family:Fredoka,Nunito,sans-serif;font-weight:600;margin:0}
+button{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:16px max(4vw,16px)}
+.top h1{font-size:clamp(26px,4vw,38px);line-height:1.05}
+.sub{color:var(--mut);font-size:14px}
+.stats{display:flex;flex-wrap:wrap;gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 14px;min-width:110px}
+.stat b{display:block;font:600 22px/1.2 Fredoka,sans-serif;white-space:nowrap}
+.stat span{font-size:13px;color:var(--mut)}
+.up{color:var(--up)}.down{color:var(--down)}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:3px}
+.seg button{border:0;background:none;padding:8px 14px;border-radius:99px;cursor:pointer;min-height:40px;font-weight:700;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible,.desk:focus-visible,.staff button:focus-visible{outline:3px solid #4f8cff;outline-offset:2px}
+</style>
+<header class="top">
+  <div>
+    <h1>Bot Arena Office</h1>
+    <div class="sub" id="sub">Loading…</div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="seg" role="group" aria-label="Which office">
+    <button id="btnLive" aria-pressed="true">Live office</button>
+    <button id="btnSim" aria-pressed="false">Practice run</button>
+  </div>
+</header>
+
+<style>
+.office{position:relative;margin:0 max(4vw,16px);border-radius:22px;overflow:hidden;border:1px solid var(--line);background:var(--wall)}
+.win{height:120px;background:linear-gradient(#0e1830,var(--sky));position:relative;border-bottom:10px solid var(--wall)}
+.win svg{position:absolute;inset:0;width:100%;height:100%}
+.floor{background:repeating-linear-gradient(90deg,var(--wood) 0 64px,var(--wood2) 64px 66px);padding:28px 18px 34px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:30px 16px;min-height:320px}
+.desk{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;position:relative;border-radius:16px;padding:6px 4px 10px;transition:transform .15s}
+.desk:hover{transform:translateY(-3px)}
+.desk svg{width:132px;height:132px;overflow:visible}
+.tag{margin-top:-6px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px 10px;font-size:13px;text-align:center;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.tag b{font-family:Fredoka,sans-serif}
+.kidbadge{position:absolute;top:2px;right:14px;background:#ffcf3f;color:#3a2a00;font:700 12px Fredoka,sans-serif;border-radius:99px;padding:2px 8px}
+.bob{animation:bob 2.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-3px)}}
+.empty{grid-column:1/-1;text-align:center;color:#3b2a1a;font-weight:700;padding:40px 10px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;padding:12px max(4vw,16px) 0;font-size:13px;color:var(--mut)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
+</style>
+<main>
+  <section class="office" aria-label="The office">
+    <div class="win" aria-hidden="true"><svg id="city" preserveAspectRatio="none"></svg></div>
+    <div class="floor" id="floor"></div>
+  </section>
+  <div class="legend" id="legend"></div>
+</main>
+
+<style>
+.band{padding:22px max(4vw,16px)}
+.band h2{font-size:22px;margin-bottom:10px}
+.staff{display:flex;flex-wrap:wrap;gap:10px}
+.staff button{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 12px 6px 6px;cursor:pointer;min-height:44px;font-size:14px;text-align:left}
+.staff svg{width:36px;height:36px;filter:grayscale(1);opacity:.7}
+.log{list-style:none;padding:0;margin:0;font-size:14px;max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.log li{padding:8px 14px;border-bottom:1px solid var(--line)}
+.log li:last-child{border:0}
+.note{font-size:13px;color:var(--mut);margin-top:8px}
+</style>
+<section class="band">
+  <h2>Former staff</h2>
+  <div class="staff" id="staff"></div>
+</section>
+<section class="band">
+  <h2>Office news</h2>
+  <ul class="log" id="log"></ul>
+  <p class="note" id="note"></p>
+</section>
+
+<style>
+.scrim{position:fixed;inset:0;background:rgba(10,12,20,.45);opacity:0;pointer-events:none;transition:opacity .2s;z-index:5}
+.panel{position:fixed;top:0;right:0;height:100%;width:min(460px,100%);background:var(--bg);border-left:1px solid var(--line);transform:translateX(100%);transition:transform .25s;z-index:6;overflow:auto;padding:20px 22px 40px}
+.open .scrim{opacity:1;pointer-events:auto}.open .panel{transform:none}
+.ph{display:flex;gap:14px;align-items:center}
+.ph svg{width:84px;height:84px;flex:none}
+.ph h3{font-size:26px;line-height:1.1}
+.close{margin-left:auto;align-self:flex-start;border:1px solid var(--line);background:var(--card);border-radius:12px;width:44px;height:44px;cursor:pointer;font-size:20px}
+.big{font:600 40px/1.1 Fredoka,sans-serif;margin:16px 0 2px;white-space:nowrap}
+.chart{position:relative;height:170px;margin:12px 0;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.chart svg{position:absolute;inset:0;width:100%;height:100%}
+dl{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:14px 0;font-size:15px}
+dt{color:var(--mut)}dd{margin:0;font-weight:600}
+.kids{display:flex;flex-wrap:wrap;gap:8px}
+.kids button{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:4px 10px 4px 4px;cursor:pointer;min-height:44px;font-size:14px}
+.kids svg{width:34px;height:34px}
+.panel h4{font:600 17px Fredoka,sans-serif;margin:20px 0 8px}
+.linkish{border:0;background:none;padding:0;color:#4f8cff;cursor:pointer;font-weight:700;text-decoration:underline}
+</style>
+<div class="scrim" id="scrim"></div>
+<aside class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="pName"></aside>
+
+<script>
+{
+const DATA = /*__DATA__*/null;
+const COLORS = {momentum:'#ff7a45', mean_reversion:'#4f8cff', trend:'#22b07d', breakout:'#b26bff', hold:'#f5b301'};
+const PLAIN = {momentum:'Buys whatever has been rising the most', mean_reversion:'Buys dips, expecting a bounce',
+  trend:'Rides steady uptrends', breakout:'Jumps in when something hits a new high', hold:'Picks a strong asset and sits on it for months'};
+const NEWS = {off:'Ignores the news', follow:'Only buys when news is upbeat', contrarian:'Buys when news is gloomy'};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = v => '$' + (+v).toFixed(2);
+let view = DATA && DATA.live && DATA.live.bots && DATA.live.bots.length ? 'live' : 'sim';
+const S = () => (DATA && DATA[view]) || {bots: [], events: []};
+
+function equity(b, st){ let v = b.cash; const p = b.position;
+  if (p) v += p.qty * ((st.last_prices || {})[p.symbol] ?? p.entry_price); return v; }
+function monthPct(b, st){ return equity(b, st) / Math.max(b.month_start || 20, 0.01) - 1; }
+
+function robot(color, mood, size){ // mood: 1 up, -1 down, 0 flat
+  const face = mood > 0 ? 'M-9 6 Q0 13 9 6' : mood < 0 ? 'M-9 10 Q0 3 9 10' : 'M-8 8 L8 8';
+  return `<g transform="translate(66 66) scale(${size||1})">
+    <ellipse cx="0" cy="54" rx="40" ry="6" fill="rgba(0,0,0,.18)"/>
+    <line x1="0" y1="-44" x2="0" y2="-30" stroke="#555" stroke-width="3"/><circle cx="0" cy="-46" r="5" fill="${color}"/>
+    <rect x="-28" y="-30" width="56" height="44" rx="14" fill="${color}"/>
+    <rect x="-22" y="-24" width="44" height="30" rx="9" fill="#10131c"/>
+    <circle cx="-9" cy="-11" r="4" fill="#9ff3ff"/><circle cx="9" cy="-11" r="4" fill="#9ff3ff"/>
+    <path d="${face}" transform="translate(0 -12)" stroke="#9ff3ff" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <rect x="-20" y="16" width="40" height="22" rx="8" fill="${color}" opacity=".85"/>
+    <rect x="-24" y="14" width="48" height="4" rx="2" fill="rgba(255,255,255,.35)"/></g>`;
+}
+function deskSvg(b, st){
+  const pct = monthPct(b, st), mood = pct > 0.002 ? 1 : pct < -0.002 ? -1 : 0;
+  const glow = mood > 0 ? '#16a36a' : mood < 0 ? '#e5484d' : '#7d8597';
+  const c = COLORS[b.genome.strategy] || '#888';
+  return `<svg viewBox="0 0 132 132" aria-hidden="true">
+    <g class="bob">${robot(c, mood, .78)}</g>
+    <rect x="6" y="92" width="120" height="12" rx="4" fill="#6b4a2f"/><rect x="14" y="104" width="8" height="24" fill="#5a3d26"/><rect x="110" y="104" width="8" height="24" fill="#5a3d26"/>
+    <rect x="82" y="62" width="40" height="28" rx="4" fill="#20232d"/><rect x="85" y="65" width="34" height="20" rx="2" fill="${glow}" opacity=".9"/>
+    <polyline points="88,80 95,${mood>0?74:78} 102,${mood>0?76:72} 109,${mood>0?70:79} 116,${mood>0?67:82}" fill="none" stroke="#fff" stroke-width="2"/>
+    <rect x="98" y="90" width="8" height="3" fill="#20232d"/></svg>`;
+}
+
+function city(){ const s = document.getElementById('city'); const W = s.clientWidth || 800, H = s.clientHeight || 120;
+  let x = 0, out = '', i = 0; while (x < W){ const w = 30 + (i*37 % 50), h = 30 + (i*53 % 70);
+    out += `<rect x="${x}" y="${H-h}" width="${w}" height="${h}" fill="#26375c"/>`;
+    for (let wy = H-h+8; wy < H-6; wy += 12) for (let wx = x+5; wx < x+w-6; wx += 10)
+      if ((wx*7 + wy*3 + i) % 5 < 2) out += `<rect x="${wx}" y="${wy}" width="4" height="5" fill="#ffd27a" opacity=".8"/>`;
+    x += w + 6; i++; }
+  s.innerHTML = `<circle cx="${W-60}" cy="30" r="14" fill="#fff4cf" opacity=".9"/>` + out; }
+
+function render(){
+  const st = S(), bots = st.bots || [];
+  const alive = bots.filter(b => b.alive).sort((a,b) => equity(b,st) - equity(a,st));
+  const dead = bots.filter(b => !b.alive);
+  const total = alive.reduce((t,b) => t + equity(b,st), 0) + (st.pool || 0);
+  const chg = total - (st.money_in || 0);
+  document.getElementById('sub').textContent = view === 'live'
+    ? `Live · ${st.mode || ''} · updated ${st.updated || '—'}`
+    : `Practice run on real prices since ${st.started || '2024'} (pretend money)`;
+  document.getElementById('stats').innerHTML = [
+    [money(total), `<span class="${chg>=0?'up':'down'}">${chg>=0?'+':''}${chg.toFixed(2)}</span> vs $${(st.money_in||0).toFixed(0)} in`],
+    [alive.length, `at work · ${dead.length} gone`], [money(st.pool||0), 'saved for new bots']
+  ].map(([a,b]) => `<div class="stat"><b>${esc(a)}</b><span>${b}</span></div>`).join('');
+  const kidsOf = id => bots.filter(k => k.parent === id);
+  document.getElementById('floor').innerHTML = alive.length ? alive.map(b => {
+    const v = equity(b,st), d = v - 20, k = kidsOf(b.id).length;
+    return `<button class="desk" data-id="${esc(b.id)}" aria-label="${esc(b.id)}, ${money(v)}">
+      ${k ? `<span class="kidbadge">${k} kid${k>1?'s':''}</span>` : ''}${deskSvg(b,st)}
+      <span class="tag"><b>${esc(b.id.replace('bot-',''))}</b> · ${money(v)} <span class="${d>=0?'up':'down'}">${d>=0?'▲':'▼'}</span></span></button>`;
+  }).join('') : `<div class="empty">The office is empty${view==='live'?' — release bots with the training workflow':''}.</div>`;
+  document.getElementById('staff').innerHTML = dead.length ? dead.slice(-40).reverse().map(b =>
+    `<button data-id="${esc(b.id)}"><svg viewBox="0 0 132 132" aria-hidden="true">${robot(COLORS[b.genome.strategy]||'#888',-1,.9)}</svg>
+     <span><b>${esc(b.id.replace('bot-',''))}</b><br><span class="sub">${esc(b.death_reason||'')}</span></span></button>`).join('')
+    : '<span class="sub">Nobody has left yet.</span>';
+  document.getElementById('log').innerHTML = (st.events||[]).slice(-50).reverse().map(e => `<li>${esc(e)}</li>`).join('') || '<li class="sub">Quiet so far.</li>';
+  document.getElementById('note').textContent = view === 'sim' ? 'Practice run: the released bots replayed on real prices they never trained on, with pretend money.' : '';
+  document.getElementById('legend').innerHTML = Object.entries(COLORS).map(([k,c]) => `<span><i style="background:${c}"></i>${esc(PLAIN[k])}</span>`).join('');
+  document.getElementById('btnLive').setAttribute('aria-pressed', view==='live');
+  document.getElementById('btnSim').setAttribute('aria-pressed', view==='sim');
+}
+
+function chart(svg, hist){
+  const W = svg.clientWidth, H = svg.clientHeight; if (!hist || hist.length < 2){ svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" font-size="14" opacity=".6">Chart appears after a couple of days</text>`; return; }
+  const vals = hist.map(h => h[1]), lo = Math.min(...vals, 20) * .95, hi = Math.max(...vals, 20) * 1.05, P = 12;
+  const x = i => P + i*(W-2*P)/(hist.length-1), y = v => H-P-(v-lo)*(H-2*P)/(hi-lo||1);
+  const pts = vals.map((v,i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const col = vals[vals.length-1] >= 20 ? '#16a36a' : '#e5484d';
+  svg.innerHTML = `<line x1="${P}" x2="${W-P}" y1="${y(20)}" y2="${y(20)}" stroke="currentColor" opacity=".3" stroke-dasharray="3 4"/>
+    <text x="${W-P}" y="${y(20)-5}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">$20 start</text>
+    <polygon points="${x(0)},${H-P} ${pts} ${x(vals.length-1)},${H-P}" fill="${col}" opacity=".12"/>
+    <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2.5"/>
+    <text x="${P}" y="${H-2}" font-size="11" fill="currentColor" opacity=".6">${esc(hist[0][0])}</text>
+    <text x="${W-P}" y="${H-2}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">${esc(hist[hist.length-1][0])}</text>`;
+}
+
+let lastFocus = null;
+function openBot(id){
+  const st = S(), b = (st.bots||[]).find(x => x.id === id); if (!b) return;
+  const v = equity(b,st), d = v-20, g = b.genome, pos = b.position, mp = monthPct(b,st);
+  const kids = st.bots.filter(k => k.parent === id);
+  const mine = (st.events||[]).filter(e => e.includes(id)).slice(-12).reverse();
+  const c = COLORS[g.strategy] || '#888';
+  document.getElementById('panel').innerHTML = `
+    <div class="ph"><svg viewBox="0 0 132 132" aria-hidden="true">${robot(c, b.alive ? (mp>0?1:mp<0?-1:0) : -1, .95)}</svg>
+      <div><h3 id="pName">${esc(b.id)}</h3><div class="sub">${b.alive ? 'At work' : 'Left: ' + esc(b.death_reason||'')} · generation ${esc(b.generation)}</div></div>
+      <button class="close" id="pClose" aria-label="Close">✕</button></div>
+    <div class="big">${money(v)}</div>
+    <div class="${d>=0?'up':'down'}" style="font-weight:700">${d>=0?'+':''}${d.toFixed(2)} since it started with $20 · this month ${(mp*100>=0?'+':'')}${(mp*100).toFixed(1)}%</div>
+    <div class="chart"><svg id="pChart"></svg></div>
+    <dl>
+      <dt>Holding</dt><dd>${pos ? `${esc(pos.symbol)} for ${esc(pos.days)} day${pos.days==1?'':'s'}` : 'Cash (resting)'}</dd>
+      <dt>Cash</dt><dd>${money(b.cash)}</dd>
+      <dt>How it trades</dt><dd>${esc(PLAIN[g.strategy]||g.strategy)}</dd>
+      <dt>News</dt><dd>${esc(NEWS[g.news_mode||'off'])}</dd>
+      <dt>Safety stop</dt><dd>Sells if down ${(g.stop_loss*100).toFixed(0)}%</dd>
+      <dt>Profit target</dt><dd>Sells if up ${(g.take_profit*100).toFixed(0)}%</dd>
+      <dt>Builds a kid at</dt><dd>${money(Math.max(g.reproduce_at||40,40))}</dd>
+      <dt>Can trade</dt><dd>${esc((g.assets||[]).join(', '))}</dd>
+      <dt>Born</dt><dd>${esc(b.born)}${b.parent ? ` · child of <button class="linkish" data-id="${esc(b.parent)}">${esc(b.parent)}</button>` : ' · original'}</dd>
+      <dt>Spent on kids</dt><dd>${money(b.donated||0)}</dd>
+    </dl>
+    <h4>Bots it made (${kids.length})</h4>
+    <div class="kids">${kids.length ? kids.map(k => `<button data-id="${esc(k.id)}"><svg viewBox="0 0 132 132" aria-hidden="true">${robot(COLORS[k.genome.strategy]||'#888', k.alive?0:-1, .9)}</svg>${esc(k.id)} · ${k.alive ? money(equity(k,st)) : 'gone'}</button>`).join('') : '<span class="sub">None yet. It needs ' + money(Math.max(g.reproduce_at||40,40)) + ' first.</span>'}</div>
+    <h4>Its diary</h4>
+    <ul class="log">${mine.map(e => `<li>${esc(e)}</li>`).join('') || '<li class="sub">Nothing yet.</li>'}</ul>`;
+  document.body.classList.add('open');
+  chart(document.getElementById('pChart'), b.history);
+  document.getElementById('pClose').focus();
+}
+function closeBot(){ document.body.classList.remove('open'); if (lastFocus) lastFocus.focus(); }
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-id]');
+  if (t){ if (!e.target.closest('#panel')) lastFocus = t; openBot(t.dataset.id); return; }
+  if (e.target.id === 'scrim' || e.target.id === 'pClose') closeBot();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeBot(); });
+document.getElementById('btnLive').onclick = () => { view = 'live'; render(); };
+document.getElementById('btnSim').onclick = () => { view = 'sim'; render(); };
+const cityRO = new ResizeObserver(city); cityRO.observe(document.getElementById('city'));
+render();
+}
+</script>
+</body>
+</html>

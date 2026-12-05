@@ -120,6 +120,9 @@ def build(state: dict, training: dict | None, path: Path | None = None) -> Path:
 </body></html>"""
     path.parent.mkdir(exist_ok=True)
     path.write_text(doc)
+    if path.name == "index.html":  # the live leaderboard also refreshes the office
+        from . import office
+        office.build(state)
     return path
 
 

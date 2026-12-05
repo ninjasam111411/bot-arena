@@ -69,6 +69,10 @@ All three are required:
 
 Fund the live Alpaca account with $60. Turn it off at any time by setting the mode back to `alpaca_paper`.
 
+## The office
+
+`docs/office.html` shows every bot at a desk. Click one to see its money, chart, what it's holding, its settings and the bots it made. Former staff (deleted or broke bots) hang on the wall. **Practice run** replays the released bots on real 2024–today prices with pretend money. It refreshes after every daily run.
+
 ## Files
 
 | File | What it does |

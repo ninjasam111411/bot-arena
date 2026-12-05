@@ -66,6 +66,8 @@ def main():
     sim_state = {"mode": "simulation test", "updated": training["trained_at"], "pool": pool,
                  "money_in": money_in, "bots": [b.to_dict() for b in bots], "events": events,
                  "last_prices": {k: float(v) for k, v in last.items()}}
+    sim_state["started"] = cfg["validate_start"]
+    (ROOT / "state" / "simulation.json").write_text(json.dumps(sim_state))
     report.build(sim_state, training, ROOT / "docs" / "simulation.html")
 
     arena_file = ROOT / "state" / "arena.json"
