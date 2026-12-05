@@ -3,7 +3,7 @@
 Trading bots that compete to survive. Each bot starts with **$20** and can never get more. If it runs out, it dies. Every month:
 
 1. The bot with the **worst profit that month** is deleted, and whatever money it had left goes into the **pool**. Resting in cash is allowed, as long as it is not the worst.
-2. **Rich bots build their own bots:** when a bot has made enough money, it spends $20 of its **own profit** on a child that copies it with small changes (up to 2 a month, 30 bots max). Each bot's DNA decides how rich it must be first (`reproduce_at`, $40 or more), so evolution figures out whether making kids pays off.
+2. **Rich bots build their own bots:** when a bot has made enough money, it spends $20 of its **own profit** on a child that copies it with small changes (as many as its profit can pay for). Each bot's DNA decides how rich it must be first (`reproduce_at`, $40 or more), so evolution figures out whether making kids pays off.
 3. Every $20 in the pool (money left by deleted bots) creates a new bot. The first new bot is a **clone of the best bot** with small random changes, so it can improve.
 
 Your total money in stays at **$60** (3 bots × $20). Nothing else is ever added.

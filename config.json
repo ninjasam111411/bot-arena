@@ -43,6 +43,7 @@
   "_mode_help": "dryrun = pretend trades at real prices (no account needed). alpaca_paper = Alpaca fake-money account. alpaca_live = REAL money (also needs the ALLOW_LIVE secret set to yes).",
   "select_start": "2022-01-01",
   "news_start": "2016-01-01",
-  "max_children_per_month": 2,
-  "max_bots": 30
+  "max_children_per_month": 99,
+  "max_bots": 500,
+  "_limits_help": "Bots can only build kids with money they earned, so there's no real cap. max_bots is just a safety net so the daily GitHub run doesn't time out."
 }
