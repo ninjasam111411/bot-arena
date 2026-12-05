@@ -2,7 +2,7 @@
 
 Trading bots that compete to survive. Each bot starts with **$20** and can never get more. If it runs out, it dies. Every month:
 
-1. The **worst** bot is deleted, and whatever money it had left goes into the **pool**.
+1. The bot with the **worst profit that month** is deleted, and whatever money it had left goes into the **pool**. Resting in cash is allowed, as long as it is not the worst.
 2. Any bot worth **$40 or more** donates **$20** to the pool.
 3. Every $20 in the pool creates a new bot. The first new bot is a **clone of the best bot** with small random changes, so it can improve.
 

@@ -236,7 +236,8 @@ def monthly_cycle(bots: list[Bot], pool: float, prices: dict, date: str,
     alive = [b for b in bots if b.alive]
     if not alive:
         return pool, ["Everyone is dead. Arena over."]
-    alive.sort(key=lambda b: b.equity(prices), reverse=True)
+    # ranked by THIS MONTH's profit: holding cash is fine, being the worst is not
+    alive.sort(key=lambda b: b.equity(prices) / max(b.month_start, 0.01), reverse=True)
     best = alive[0]
 
     if len(alive) >= 2:
@@ -249,7 +250,7 @@ def monthly_cycle(bots: list[Bot], pool: float, prices: dict, date: str,
         pool += left
         worst.cash = 0.0
         worst.alive, worst.died, worst.death_reason = False, date, "deleted (worst this month)"
-        events.append(f"{worst.id} deleted as worst (${left:.2f} back to the pool)")
+        events.append(f"{worst.id} deleted: worst profit this month (${left:.2f} back to the pool)")
         alive = alive[:-1]
 
     for b in alive:

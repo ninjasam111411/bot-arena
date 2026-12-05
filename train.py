@@ -36,7 +36,7 @@ def main():
 
     final, best_hist = train(cfg, prices, news_z=news_z)
     top = [g for _, g in final]
-    print("\nBots chosen for release (score = typical ending $ x how often they made money):")
+    print("\nBots chosen for release (score = average months survived in groups of 3, max ~12):")
     for f, g in final[:cfg["starting_bots"]]:
         print(f"  {f:6.2f}  {g['strategy']:<15} lookback {g['lookback']:>3}  stop {g['stop_loss']:.0%}  "
               f"target {g['take_profit']:.0%}  {len(g['assets'])} assets  news {g.get('news_mode', 'off')}")

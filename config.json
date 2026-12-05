@@ -31,10 +31,10 @@
   "train_end": "2023-12-31",
   "validate_start": "2024-01-01",
   "training": {
-    "population": 80,
-    "generations": 30,
-    "windows_per_genome": 10,
-    "window_days": 126,
+    "population": 60,
+    "generations": 25,
+    "windows_per_genome": 6,
+    "window_days": 252,
     "elite": 10,
     "finalists": 20,
     "seed": 7

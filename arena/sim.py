@@ -115,14 +115,72 @@ def _different(g, chosen):
     return True
 
 
-def train(cfg: dict, prices: pd.DataFrame, log=print, news_z: pd.Series | None = None):
-    """Harder genetic training.
+def _run_group(genomes, prices, cache, cfg, s, e, news):
+    """Mini arena: these bots compete from day s to e. At every month end the
+    bot with the worst profit THAT MONTH is deleted. Returns a score per bot:
+    months it stayed alive, plus a small bonus for money at the end."""
+    cols = list(prices.columns)
+    px = prices.to_numpy()
+    dates = prices.index
+    start_money = cfg["starting_money_per_bot"]
+    bots = [Bot(id=str(i), genome=g, cash=start_money, born="") for i, g in enumerate(genomes)]
+    months = [0] * len(bots)
+    for t in range(s, e - 1):
+        today = dict(zip(cols, px[t]))
+        fill = dict(zip(cols, px[t + 1]))
+        for b in bots:
+            if not b.alive:
+                continue
+            sc = dict(zip(cols, cache.get(b.genome)[t]))
+            act = decide(b, sc, today, cfg, None if news is None else news[t])
+            if act and not np.isnan(fill.get(act[1], np.nan)):
+                apply_fill(b, act, fill[act[1]], "", cfg)
+            if b.position:
+                b.position["days"] += 1
+            check_death(b, fill, "", cfg)
+        if dates[t + 1].month != dates[t].month:
+            alive = [b for b in bots if b.alive]
+            for b in alive:
+                months[int(b.id)] += 1
+            if len(alive) > 1:
+                worst = min(alive, key=lambda b: b.equity(fill) / max(b.month_start, 0.01))
+                worst.alive = False
+            for b in bots:
+                if b.alive:
+                    b.month_start = b.equity(fill)
+    last = dict(zip(cols, px[e - 1]))
+    return [months[i] + (0.25 * b.equity(last) / start_money if b.alive else 0.0)
+            for i, b in enumerate(bots)]
 
-    1. LEARN on 2016-2021: every generation, each bot is tested on many random
-       6-month windows (bull runs, the 2018 drop, the 2020 crash...). The score
-       rewards doing well in most windows, not one lucky one.
-    2. PICK on 2022-2023 (never used for learning): the finalists are re-scored
-       on four half-year periods and the best DIFFERENT bots are chosen.
+
+def survival_scores(genomes, prices, cache, cfg, rounds, w, lo, hi, rng, news=None, group=3):
+    """Throw the bots into random groups of 3 for several rounds (each round is a
+    random stretch of time). Score = average survival. This trains exactly for
+    the real goal: don't be the worst at the end of the month."""
+    totals = [0.0] * len(genomes)
+    idx = list(range(len(genomes)))
+    for _ in range(rounds):
+        rng.shuffle(idx)
+        s = rng.randint(lo, hi)
+        groups = [idx[i:i + group] for i in range(0, len(idx), group)]
+        if len(groups) > 1 and len(groups[-1]) < 2:
+            groups[-2] += groups.pop()
+        for gidx in groups:
+            res = _run_group([genomes[i] for i in gidx], prices, cache, cfg, s, s + w, news)
+            for i, r in zip(gidx, res):
+                totals[i] += r
+    return [t / rounds for t in totals]
+
+
+def train(cfg: dict, prices: pd.DataFrame, log=print, news_z: pd.Series | None = None):
+    """Survival training - the only goal is to live.
+
+    1. LEARN on 2016-2021: every generation the bots are put in random groups
+       of 3 for a year (several random years: bull runs, the 2018 drop, the
+       2020 crash). Each month the bot with the worst monthly profit is deleted.
+       Score = how many months it survived (+ a little for money at the end).
+    2. PICK on 2022-2023 (never used for learning): finalists play more survival
+       rounds there; the best DIFFERENT bots are chosen.
     3. The real test (2024-now) happens afterwards in validate().
     """
     tr = cfg["training"]
@@ -132,18 +190,18 @@ def train(cfg: dict, prices: pd.DataFrame, log=print, news_z: pd.Series | None =
     news = None if news_z is None else news_z.reindex(train_px.index).to_numpy()
     cache = ScoreCache(train_px)
     w = tr["window_days"]
+    rounds = tr["windows_per_genome"]
     sel_i = int(train_px.index.searchsorted(pd.Timestamp(cfg["select_start"])))
     lo, hi = 200, sel_i - w - 1
 
     pop = [random_genome(rng, uni) for _ in range(tr["population"])]
     best_hist = []
     for gen in range(tr["generations"]):
-        starts = [rng.randint(lo, hi) for _ in range(tr["windows_per_genome"])]
-        scored = sorted(((fitness(g, train_px, cache, cfg, starts, w, news), g) for g in pop),
-                        key=lambda x: x[0], reverse=True)
+        sc = survival_scores(pop, train_px, cache, cfg, rounds, w, lo, hi, rng, news)
+        scored = sorted(zip(sc, pop), key=lambda x: x[0], reverse=True)
         best_hist.append(round(scored[0][0], 2))
-        log(f"gen {gen + 1:>2}/{tr['generations']}  best {scored[0][0]:6.2f}  "
-            f"median {scored[len(scored) // 2][0]:6.2f}  ({scored[0][1]['strategy']}, news {scored[0][1].get('news_mode')})")
+        log(f"gen {gen + 1:>2}/{tr['generations']}  best {scored[0][0]:5.2f} months  "
+            f"median {scored[len(scored) // 2][0]:5.2f}  ({scored[0][1]['strategy']}, news {scored[0][1].get('news_mode')})")
         elite = [g for _, g in scored[: tr["elite"]]]
         pop = elite[:]
         while len(pop) < tr["population"]:
@@ -156,41 +214,32 @@ def train(cfg: dict, prices: pd.DataFrame, log=print, news_z: pd.Series | None =
             else:
                 pop.append(random_genome(rng, uni))
 
-    # finalists: best of the last generation on a big fresh set of learning windows
-    starts = [rng.randint(lo, hi) for _ in range(tr["windows_per_genome"] * 2)]
-    finalists = sorted(((fitness(g, train_px, cache, cfg, starts, w, news), g) for g in pop),
-                       key=lambda x: x[0], reverse=True)[: tr["finalists"]]
-    # the population tends to converge on one idea, so also train a small
-    # separate group for each strategy and add its champion to the finalists
+    # finalists from the main population + the champion of a small group per strategy
+    sc = survival_scores(pop, train_px, cache, cfg, rounds * 2, w, lo, hi, rng, news)
+    finalists = [g for _, g in sorted(zip(sc, pop), key=lambda x: x[0], reverse=True)[: tr["finalists"]]]
     for strat in STRATEGIES:
-        group = [dict(random_genome(rng, uni), strategy=strat) for _ in range(20)]
+        group = [dict(random_genome(rng, uni), strategy=strat) for _ in range(18)]
         for _ in range(8):
-            st = [rng.randint(lo, hi) for _ in range(tr["windows_per_genome"])]
-            ranked = sorted(group, key=lambda g: fitness(g, train_px, cache, cfg, st, w, news), reverse=True)
-            keep = ranked[:5]
-            group = keep + [mutate(rng.choice(keep), rng, uni) for _ in range(15)]
-            for g in group:
-                g["strategy"] = strat
-        champ = group[0]
-        finalists.append((fitness(champ, train_px, cache, cfg, starts, w, news), champ))
-    # selection on unseen 2022-2023 half-years
+            gs = survival_scores(group, train_px, cache, cfg, max(3, rounds // 2), w, lo, hi, rng, news)
+            keep = [g for _, g in sorted(zip(gs, group), key=lambda x: x[0], reverse=True)[:6]]
+            group = keep + [dict(mutate(rng.choice(keep), rng, uni), strategy=strat) for _ in range(12)]
+        finalists.append(group[0])
+
+    # pick on unseen 2022-2023
     n = len(train_px)
-    half = (n - sel_i) // 4
-    sel_starts = [sel_i + k * half for k in range(4)]
-    picked = []
-    for learn_score, g in finalists:
-        sel = fitness(g, train_px, cache, cfg, sel_starts, half, news)
-        picked.append((sel, learn_score, g))
-    picked.sort(key=lambda x: (x[0], x[1]), reverse=True)
-    log("\nFinalists re-scored on 2022-2023 (not used for learning):")
-    for sel, ls, g in picked[:6]:
-        log(f"  pick {sel:6.2f}  learn {ls:6.2f}  {g['strategy']:<15} news {g.get('news_mode')}")
+    sel_w = min(w, n - sel_i - 2)
+    sel = survival_scores(finalists, train_px, cache, cfg, rounds * 2, sel_w, sel_i,
+                          n - sel_w - 1, rng, news)
+    picked = sorted(zip(sel, finalists), key=lambda x: x[0], reverse=True)
+    log("\nFinalists in survival rounds on 2022-2023 (not used for learning):")
+    for s_, g in picked[:6]:
+        log(f"  {s_:5.2f} months  {g['strategy']:<15} news {g.get('news_mode')}")
     ordered, chosen = [], []
-    for sel, ls, g in picked:
+    for s_, g in picked:
         if _different(g, chosen):
             chosen.append(g)
-            ordered.append((sel, g))
-    ordered += [(sel, g) for sel, ls, g in picked if g not in chosen]
+            ordered.append((s_, g))
+    ordered += [(s_, g) for s_, g in picked if not any(g is c for c in chosen)]
     return ordered, best_hist
 
 
