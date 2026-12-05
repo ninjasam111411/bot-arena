@@ -16,15 +16,16 @@ DATA = ROOT / "data" / "prices.csv"
 
 # ------------------------------------------------------------------ data ----
 
-def download_prices(cfg: dict) -> pd.DataFrame:
+def download_prices(cfg: dict, save: bool = True) -> pd.DataFrame:
     import yfinance as yf
     df = yf.download(cfg["universe"], start=cfg["data_start"], auto_adjust=True,
                      progress=False)["Close"]
     df = df[cfg["universe"]]
     df = df[df.index.dayofweek < 5]          # weekdays only (stocks + crypto line up)
     df = df.ffill(limit=3)
-    DATA.parent.mkdir(exist_ok=True)
-    df.to_csv(DATA)
+    if save:
+        DATA.parent.mkdir(exist_ok=True)
+        df.to_csv(DATA)
     return df
 
 

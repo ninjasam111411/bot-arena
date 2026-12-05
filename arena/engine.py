@@ -77,7 +77,11 @@ def mutate(genome: dict, rng: random.Random, universe: list[str], strength: floa
 
 def crossover(a: dict, b: dict, rng: random.Random) -> dict:
     """Child gets each setting from one parent or the other."""
-    child = {k: copy.deepcopy(a[k] if rng.random() < 0.5 else b[k]) for k in a if k != "assets"}
+    keys = (set(a) | set(b)) - {"assets"}  # older bots may lack newer genes
+    child = {}
+    for k in keys:
+        src = a if (rng.random() < 0.5 and k in a) or k not in b else b
+        child[k] = copy.deepcopy(src[k])
     pool = sorted(set(a["assets"]) | set(b["assets"]))
     both = set(a["assets"]) & set(b["assets"])
     picked = set(both) | {x for x in pool if rng.random() < 0.5}

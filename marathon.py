@@ -59,7 +59,7 @@ def publish_progress(ck, pop):
         return
     _git("add", "state/marathon.json", "docs/office.html")
     _git("commit", "-q", "-m", f"Marathon progress {ck['hours_done']:.1f}h")
-    r = _git("pull", "-q", "--rebase", "-X", "theirs", "origin", "main")
+    r = _git("pull", "-q", "--rebase", "--autostash", "-X", "theirs", "origin", "main")
     if r.returncode == 0:
         r = _git("push", "-q", "origin", "HEAD:main")
     if r.returncode != 0:
@@ -102,7 +102,7 @@ def main():
     args = ap.parse_args()
 
     cfg = json.loads((ROOT / "config.json").read_text())
-    prices = load_prices() if args.offline else download_prices(cfg)
+    prices = load_prices() if args.offline else download_prices(cfg, save=False)
     news_z_all = news_signal(prices.index)
     learn_px = prices.loc[: cfg["select_start"]].iloc[:-1]
     learn_news = news_z_all.reindex(learn_px.index).to_numpy()
