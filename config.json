@@ -1,0 +1,31 @@
+{
+  "starting_money_per_bot": 20.0,
+  "starting_bots": 3,
+  "death_balance": 1.0,
+  "donation_threshold": 40.0,
+  "donation_amount": 20.0,
+  "min_order": 1.0,
+  "trading_cost": 0.002,
+
+  "universe": [
+    "SPY", "QQQ", "IWM", "DIA", "GLD", "TLT", "XLE", "XLK", "XLF",
+    "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA",
+    "BTC-USD", "ETH-USD", "SOL-USD"
+  ],
+
+  "data_start": "2016-01-01",
+  "train_end": "2023-12-31",
+  "validate_start": "2024-01-01",
+
+  "training": {
+    "population": 60,
+    "generations": 25,
+    "windows_per_genome": 6,
+    "window_days": 252,
+    "elite": 8,
+    "seed": 7
+  },
+
+  "mode": "alpaca_paper",
+  "_mode_help": "dryrun = pretend trades at real prices (no account needed). alpaca_paper = Alpaca fake-money account. alpaca_live = REAL money (also needs the ALLOW_LIVE secret set to yes)."
+}

@@ -1,0 +1,200 @@
+"""Step 2: the daily run. GitHub Actions calls this once per weekday.
+
+Each bot looks at fresh prices, maybe buys or sells, and on the first run of a
+new month the arena rules happen (worst deleted, donations, best cloned).
+"""
+import json
+import os
+import random
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from arena import report
+from arena.engine import Bot, apply_fill, check_death, decide, monthly_cycle, score_frame
+
+ROOT = Path(__file__).resolve().parent
+STATE = ROOT / "state" / "arena.json"
+
+
+def alpaca_symbol(sym: str) -> str:
+    return sym.replace("-USD", "/USD") if sym.endswith("-USD") else sym
+
+
+def is_crypto(sym: str) -> bool:
+    return sym.endswith("-USD")
+
+
+# ---------------------------------------------------------------- brokers ---
+
+class DryRun:
+    """Pretend fills at today's real price. No account needed."""
+    name = "dryrun"
+
+    def __init__(self, prices):
+        self.prices = prices
+
+    def can_trade(self, sym):
+        return True
+
+    def buy(self, sym, dollars):
+        p = self.prices[sym]
+        return p, None  # qty worked out by apply_fill
+
+    def sell(self, sym, qty):
+        return self.prices[sym]
+
+
+class Alpaca:
+    def __init__(self, paper: bool):
+        from alpaca.trading.client import TradingClient
+        self.name = "alpaca_paper" if paper else "alpaca_live"
+        self.c = TradingClient(os.environ["ALPACA_API_KEY"], os.environ["ALPACA_SECRET_KEY"], paper=paper)
+        self.market_open = self.c.get_clock().is_open
+
+    def can_trade(self, sym):
+        return is_crypto(sym) or self.market_open
+
+    def _wait(self, order_id):
+        for _ in range(30):
+            o = self.c.get_order_by_id(order_id)
+            if str(o.status).lower().endswith("filled") and o.filled_avg_price:
+                return float(o.filled_avg_price), float(o.filled_qty)
+            time.sleep(2)
+        self.c.cancel_order_by_id(order_id)
+        raise RuntimeError("order did not fill in time (cancelled)")
+
+    def _tif(self, sym):
+        from alpaca.trading.enums import TimeInForce
+        return TimeInForce.GTC if is_crypto(sym) else TimeInForce.DAY
+
+    def buy(self, sym, dollars):
+        from alpaca.trading.enums import OrderSide
+        from alpaca.trading.requests import MarketOrderRequest
+        o = self.c.submit_order(MarketOrderRequest(symbol=alpaca_symbol(sym), notional=round(dollars, 2),
+                                                   side=OrderSide.BUY, time_in_force=self._tif(sym)))
+        return self._wait(o.id)
+
+    def sell(self, sym, qty):
+        from alpaca.trading.enums import OrderSide
+        from alpaca.trading.requests import MarketOrderRequest
+        try:  # crypto fees can leave slightly less than the ledger says
+            held = float(self.c.get_open_position(alpaca_symbol(sym).replace("/", "")).qty_available)
+            qty = min(qty, held)
+        except Exception:
+            pass
+        o = self.c.submit_order(MarketOrderRequest(symbol=alpaca_symbol(sym), qty=round(qty, 9),
+                                                   side=OrderSide.SELL, time_in_force=self._tif(sym)))
+        return self._wait(o.id)[0]
+
+
+def pick_broker(mode, prices, log):
+    has_keys = os.environ.get("ALPACA_API_KEY") and os.environ.get("ALPACA_SECRET_KEY")
+    if mode == "alpaca_live":
+        if not has_keys or os.environ.get("ALLOW_LIVE", "").lower() != "yes":
+            log("alpaca_live needs Alpaca keys AND the ALLOW_LIVE secret set to 'yes'. Using dryrun.")
+            return DryRun(prices)
+        return Alpaca(paper=False)
+    if mode == "alpaca_paper":
+        if not has_keys:
+            log("No Alpaca keys found. Using dryrun (pretend trades at real prices).")
+            return DryRun(prices)
+        return Alpaca(paper=True)
+    return DryRun(prices)
+
+
+# -------------------------------------------------------------------- run ---
+
+def fetch_prices(universe):
+    import yfinance as yf
+    df = yf.download(universe, period="400d", auto_adjust=True, progress=False)["Close"]
+    df = df[universe]
+    df = df[df.index.dayofweek < 5].ffill(limit=3)
+    return df
+
+
+def main():
+    if not STATE.exists():
+        print("No arena yet. Run the 'Train and release' workflow first.")
+        return
+    cfg = json.loads((ROOT / "config.json").read_text())
+    state = json.loads(STATE.read_text())
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    if state.get("last_run") == today and not os.environ.get("FORCE_RUN"):
+        print("Already ran today.")
+        return
+
+    events = []
+    log = lambda m: (print(m), events.append(f"{today}: {m}"))
+    hist = fetch_prices(cfg["universe"])
+    latest = {k: float(v) for k, v in hist.iloc[-1].items() if not np.isnan(v)}
+    broker = pick_broker(cfg.get("mode", "dryrun"), latest, log)
+    state["mode"] = broker.name
+    bots = [Bot.from_dict(b) for b in state["bots"]]
+
+    for b in bots:
+        if not b.alive:
+            continue
+        if b.position:
+            b.position["days"] += 1
+        scores = {k: float(v) for k, v in score_frame(hist, b.genome).iloc[-1].items()}
+        act = decide(b, scores, latest, cfg)
+        if act and broker.can_trade(act[1]):
+            try:
+                if act[0] == "buy":
+                    price, qty = broker.buy(act[1], act[2])
+                    apply_fill(b, act, price, today, cfg, qty=qty)
+                    log(f"{b.id} bought ${act[2]:.2f} of {act[1]} at {price:,.2f}")
+                else:
+                    before = b.cash
+                    price = broker.sell(act[1], b.position["qty"])
+                    entry = b.position["entry_price"]
+                    apply_fill(b, act, price, today, cfg)
+                    log(f"{b.id} sold {act[1]} at {price:,.2f} ({(price / entry - 1):+.1%}), now ${b.cash:.2f}")
+            except Exception as e:  # one bad order should not stop the others
+                log(f"{b.id} order for {act[1]} failed: {e}")
+        if check_death(b, latest, today, cfg):
+            if b.position and broker.can_trade(b.position["symbol"]):
+                try:
+                    apply_fill(b, ("sell", b.position["symbol"]), broker.sell(b.position["symbol"], b.position["qty"]), today, cfg)
+                except Exception:
+                    pass
+            state["pool"] = state.get("pool", 0) + max(0.0, b.cash)
+            b.cash = 0.0
+            log(f"{b.id} ran out of money and died")
+        b.history.append([today, round(b.equity(latest), 4)])
+        b.history = b.history[-800:]
+
+    month = today[:7]
+    if state.get("last_month") and state["last_month"] != month:
+        held = {b.position["symbol"] for b in bots if b.alive and b.position}
+        if all(broker.can_trade(s) for s in held):
+            pool, ev = monthly_cycle(bots, state.get("pool", 0.0), latest, today, random.Random(),
+                                     cfg, cfg["universe"], seller=lambda bot, sym, qty: broker.sell(sym, qty))
+            state["pool"] = pool
+            for e in ev:
+                log(e)
+            state["last_month"] = month
+        else:
+            log("Market closed - monthly judging moved to the next run")
+    else:
+        state["last_month"] = month
+
+    state["bots"] = [b.to_dict() for b in bots]
+    state["events"] = (state.get("events", []) + events)[-500:]
+    state["last_prices"] = latest
+    state["last_run"] = today
+    state["updated"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    STATE.write_text(json.dumps(state, indent=1))
+    tp = ROOT / "state" / "training.json"
+    report.build(state, json.loads(tp.read_text()) if tp.exists() else None)
+    alive = [b for b in bots if b.alive]
+    total = sum(b.equity(latest) for b in alive) + state["pool"]
+    print(f"Done. {len(alive)} bots alive, total ${total:.2f}")
+
+
+if __name__ == "__main__":
+    main()

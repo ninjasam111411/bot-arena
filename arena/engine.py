@@ -1,0 +1,274 @@
+"""Core rules shared by the simulator and the live runner.
+
+A bot = a genome (its strategy "DNA") + a wallet (cash + at most one position).
+"""
+from __future__ import annotations
+
+import copy
+import random
+import string
+from dataclasses import dataclass, field, asdict
+
+import numpy as np
+import pandas as pd
+
+STRATEGIES = ["momentum", "mean_reversion", "trend", "breakout"]
+
+
+# ---------------------------------------------------------------- genome ----
+
+def new_id(rng: random.Random) -> str:
+    return "bot-" + "".join(rng.choice(string.ascii_lowercase + string.digits) for _ in range(5))
+
+
+def random_genome(rng: random.Random, universe: list[str]) -> dict:
+    k = rng.randint(3, len(universe))
+    return {
+        "strategy": rng.choice(STRATEGIES),
+        "lookback": rng.randint(3, 120),
+        "lookback2": rng.randint(20, 200),
+        "entry": round(rng.uniform(0.0, 0.15), 4),
+        "stop_loss": round(rng.uniform(0.02, 0.30), 4),
+        "take_profit": round(rng.uniform(0.03, 1.0), 4),
+        "risk": round(rng.uniform(0.3, 1.0), 3),
+        "hold_max": rng.randint(1, 60),
+        "assets": sorted(rng.sample(universe, k)),
+    }
+
+
+def mutate(genome: dict, rng: random.Random, universe: list[str], strength: float = 0.25) -> dict:
+    g = copy.deepcopy(genome)
+
+    def nudge_int(v, lo, hi):
+        return int(min(hi, max(lo, round(v * (1 + rng.gauss(0, strength))))))
+
+    def nudge(v, lo, hi):
+        return round(min(hi, max(lo, v * (1 + rng.gauss(0, strength)) + rng.gauss(0, 0.005))), 4)
+
+    if rng.random() < 0.1:
+        g["strategy"] = rng.choice(STRATEGIES)
+    g["lookback"] = nudge_int(g["lookback"], 3, 120)
+    g["lookback2"] = nudge_int(g["lookback2"], 20, 200)
+    g["entry"] = nudge(g["entry"], 0.0, 0.3)
+    g["stop_loss"] = nudge(g["stop_loss"], 0.02, 0.4)
+    g["take_profit"] = nudge(g["take_profit"], 0.03, 1.5)
+    g["risk"] = nudge(g["risk"], 0.2, 1.0)
+    g["hold_max"] = nudge_int(g["hold_max"], 1, 90)
+    if rng.random() < 0.3:  # add or drop one asset it is allowed to trade
+        assets = set(g["assets"])
+        if rng.random() < 0.5 and len(assets) > 2:
+            assets.discard(rng.choice(sorted(assets)))
+        else:
+            assets.add(rng.choice(universe))
+        g["assets"] = sorted(assets)
+    return g
+
+
+def crossover(a: dict, b: dict, rng: random.Random) -> dict:
+    """Child gets each setting from one parent or the other."""
+    child = {k: copy.deepcopy(a[k] if rng.random() < 0.5 else b[k]) for k in a if k != "assets"}
+    pool = sorted(set(a["assets"]) | set(b["assets"]))
+    both = set(a["assets"]) & set(b["assets"])
+    picked = set(both) | {x for x in pool if rng.random() < 0.5}
+    child["assets"] = sorted(picked) if len(picked) >= 2 else pool
+    return child
+
+
+def smart_strength(best_return: float) -> float:
+    """Winning big -> tiny tweaks. Losing -> bigger changes to explore."""
+    if best_return > 0.05:
+        return 0.08
+    if best_return > 0.0:
+        return 0.15
+    return 0.35
+
+
+# ----------------------------------------------------------------- bots -----
+
+@dataclass
+class Bot:
+    id: str
+    genome: dict
+    cash: float
+    born: str
+    parent: str | None = None
+    generation: int = 0
+    alive: bool = True
+    died: str | None = None
+    death_reason: str | None = None
+    position: dict | None = None  # {symbol, qty, entry_price, entry_date, days}
+    donated: float = 0.0
+    month_start: float = 20.0  # value at the start of this month (for smart tweaks)
+    history: list = field(default_factory=list)  # [[date, equity], ...]
+
+    def equity(self, prices: dict[str, float]) -> float:
+        if not self.position:
+            return self.cash
+        p = prices.get(self.position["symbol"], self.position["entry_price"])
+        return self.cash + self.position["qty"] * p
+
+    def to_dict(self):
+        return asdict(self)
+
+    @staticmethod
+    def from_dict(d):
+        return Bot(**d)
+
+
+# --------------------------------------------------------------- signals ----
+
+def score_frame(prices: pd.DataFrame, genome: dict) -> pd.DataFrame:
+    """Higher score = stronger buy signal. A score above 0 means 'passes'."""
+    s, lb, lb2, e = genome["strategy"], genome["lookback"], genome["lookback2"], genome["entry"]
+    if s == "momentum":
+        raw = prices / prices.shift(lb) - 1
+        return raw - e
+    if s == "mean_reversion":
+        ma = prices.rolling(lb).mean()
+        sd = prices.rolling(lb).std()
+        z = (prices - ma) / sd
+        return -z - (e * 20)  # entry 0..0.15 -> z threshold 0..3
+    if s == "trend":
+        fast, slow = min(lb, lb2), max(lb, lb2) + 1
+        raw = prices.rolling(fast).mean() / prices.rolling(slow).mean() - 1
+        return raw - e / 3
+    if s == "breakout":
+        prev_high = prices.shift(1).rolling(lb).max()
+        raw = prices / prev_high - 1
+        return raw + e / 5  # tolerance below the old high
+    raise ValueError(s)
+
+
+def decide(bot: Bot, scores: dict[str, float], prices: dict[str, float], cfg: dict):
+    """Return ('sell', symbol) / ('buy', symbol, dollars) / None for today."""
+    g = bot.genome
+    if bot.position:
+        pos = bot.position
+        p = prices.get(pos["symbol"])
+        if p is None or np.isnan(p):
+            return None
+        change = p / pos["entry_price"] - 1
+        sc = scores.get(pos["symbol"], np.nan)
+        if (change <= -g["stop_loss"] or change >= g["take_profit"]
+                or pos["days"] >= g["hold_max"] or not (sc > 0)):
+            return ("sell", pos["symbol"])
+        return None
+
+    best, best_score = None, 0.0
+    for sym in g["assets"]:
+        sc = scores.get(sym, np.nan)
+        if sc is not None and not np.isnan(sc) and sc > best_score and not np.isnan(prices.get(sym, np.nan)):
+            best, best_score = sym, sc
+    if best is None:
+        return None
+    dollars = round(bot.cash * g["risk"], 2)
+    if dollars < cfg["min_order"]:
+        return None
+    return ("buy", best, dollars)
+
+
+def apply_fill(bot: Bot, action, price: float, date: str, cfg: dict, qty: float | None = None):
+    """Update the bot's wallet after a (real or simulated) fill."""
+    cost = cfg["trading_cost"]
+    if action[0] == "buy":
+        dollars = action[2]
+        if qty is None:
+            qty = dollars * (1 - cost) / price
+        bot.cash = round(bot.cash - dollars, 6)
+        bot.position = {"symbol": action[1], "qty": qty, "entry_price": price,
+                        "entry_date": date, "days": 0}
+    else:
+        q = bot.position["qty"]
+        bot.cash = round(bot.cash + q * price * (1 - cost), 6)
+        bot.position = None
+
+
+def check_death(bot: Bot, prices, date, cfg):
+    if bot.alive and bot.equity(prices) < cfg["death_balance"]:
+        bot.alive = False
+        bot.died = date
+        bot.death_reason = "ran out of money"
+        return True
+    return False
+
+
+# --------------------------------------------------------- monthly rules ----
+
+def monthly_cycle(bots: list[Bot], pool: float, prices: dict, date: str,
+                  rng: random.Random, cfg: dict, universe: list[str], seller=None):
+    """Delete the worst, collect $20 donations, then spawn bots from the pool.
+
+    The first new bot is a mutated clone of the best. Extra bots (if the pool
+    allows) alternate between children of the top 2 and brand-new explorers.
+    Returns (pool, events).
+    """
+    events = []
+    cost = cfg["trading_cost"]
+    # seller(bot, symbol, qty) -> fill price. Live mode passes a real broker sell.
+    seller = seller or (lambda b, sym, q: prices[sym])
+    alive = [b for b in bots if b.alive]
+    if not alive:
+        return pool, ["Everyone is dead. Arena over."]
+    alive.sort(key=lambda b: b.equity(prices), reverse=True)
+    best = alive[0]
+
+    if len(alive) >= 2:
+        worst = alive[-1]
+        left = worst.equity(prices)
+        if worst.position:  # liquidate
+            sym = worst.position["symbol"]
+            apply_fill(worst, ("sell", sym), seller(worst, sym, worst.position["qty"]), date, cfg)
+            left = worst.cash
+        pool += left
+        worst.cash = 0.0
+        worst.alive, worst.died, worst.death_reason = False, date, "deleted (worst this month)"
+        events.append(f"{worst.id} deleted as worst (${left:.2f} back to the pool)")
+        alive = alive[:-1]
+
+    for b in alive:
+        eq = b.equity(prices)
+        if eq >= cfg["donation_threshold"]:
+            amt = cfg["donation_amount"]
+            if b.cash < amt and b.position:  # sell part of the position to free cash
+                sym = b.position["symbol"]
+                need = (amt - b.cash) / (1 - cost)
+                sell_qty = min(b.position["qty"], need / prices[sym])
+                fill_px = seller(b, sym, sell_qty)
+                b.position["qty"] -= sell_qty
+                b.cash += sell_qty * fill_px * (1 - cost)
+                if b.position["qty"] <= 1e-9:
+                    b.position = None
+            give = min(amt, b.cash)
+            b.cash -= give
+            b.donated += give
+            pool += give
+            events.append(f"{b.id} donated ${give:.2f}")
+
+    best_ret = best.equity(prices) / max(best.month_start, 0.01) - 1
+    strength = smart_strength(best_ret)
+    n = 0
+    start = cfg["starting_money_per_bot"]
+    while pool >= start - 1e-9:
+        second = alive[1] if len(alive) > 1 else None
+        if n == 0:
+            parent, g = best, mutate(best.genome, rng, universe, strength)
+            label = f"clone of {best.id}, {'tiny' if strength < 0.1 else 'small' if strength < 0.2 else 'big'} tweaks"
+        elif n % 2 == 1 and second:
+            parent = best
+            g = mutate(crossover(best.genome, second.genome, rng), rng, universe, 0.1)
+            label = f"mix of {best.id} + {second.id}"
+        else:
+            parent, g, label = None, random_genome(rng, universe), "new explorer"
+        child = Bot(id=new_id(rng), genome=g, cash=start, born=date,
+                    parent=parent.id if parent else None,
+                    generation=(parent.generation + 1) if parent else 0)
+        bots.append(child)
+        pool -= start
+        events.append(f"{child.id} born ({label})")
+        n += 1
+    if n == 0:
+        events.append(f"Not enough in the pool to clone {best.id} (pool ${pool:.2f})")
+    for b in bots:
+        if b.alive:
+            b.month_start = b.equity(prices)
+    return round(pool, 6), events

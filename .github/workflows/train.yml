@@ -1,0 +1,44 @@
+name: 1 - Train and release bots
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Release the top 3 bots into the arena after training?"
+        type: boolean
+        default: false
+      force:
+        description: "Replace an arena that is already running? (careful)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Train on real past prices and test on unseen data
+        run: |
+          ARGS=""
+          if [ "${{ inputs.release }}" = "true" ]; then ARGS="--release"; fi
+          if [ "${{ inputs.force }}" = "true" ]; then ARGS="$ARGS --force"; fi
+          python train.py $ARGS | tee train_output.txt
+      - name: Show results on the run page
+        run: |
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          cat train_output.txt >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+      - name: Save results
+        run: |
+          git config user.name "bot-arena"
+          git config user.email "bot-arena@users.noreply.github.com"
+          git add state docs data
+          git commit -m "Training run" || echo "nothing to commit"
+          git push

@@ -1,0 +1,37 @@
+name: 2 - Daily trading run
+
+on:
+  schedule:
+    - cron: "30 19 * * 1-5"   # weekdays 19:30 UTC = 2:30pm ET (3:30pm in summer), market is open
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: arena
+  cancel-in-progress: false
+
+jobs:
+  trade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Run the bots
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALLOW_LIVE: ${{ secrets.ALLOW_LIVE }}
+        run: python live.py | tee run_output.txt
+      - run: cat run_output.txt >> $GITHUB_STEP_SUMMARY
+      - name: Save state and leaderboard
+        run: |
+          git config user.name "bot-arena"
+          git config user.email "bot-arena@users.noreply.github.com"
+          git add state docs
+          git commit -m "Daily run $(date -u +%F)" || echo "nothing to commit"
+          git push

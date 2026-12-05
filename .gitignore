@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+train_output.txt
+run_output.txt
