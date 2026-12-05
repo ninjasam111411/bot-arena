@@ -114,6 +114,7 @@ class Bot:
     position: dict | None = None  # {symbol, qty, entry_price, entry_date, days}
     donated: float = 0.0
     month_start: float = 20.0  # value at the start of this month (for smart tweaks)
+    trades: list = field(default_factory=list)  # [[date, "buy"/"sell", symbol, price], ...]
     history: list = field(default_factory=list)  # [[date, equity], ...]
 
     def equity(self, prices: dict[str, float]) -> float:
@@ -204,6 +205,10 @@ def decide(bot: Bot, scores: dict[str, float], prices: dict[str, float], cfg: di
 def apply_fill(bot: Bot, action, price: float, date: str, cfg: dict, qty: float | None = None):
     """Update the bot's wallet after a (real or simulated) fill."""
     cost = cfg["trading_cost"]
+    if date:
+        bot.trades.append([date, action[0], action[1], round(float(price), 4)])
+        if len(bot.trades) > 400:
+            del bot.trades[:-400]
     if action[0] == "buy":
         dollars = action[2]
         if qty is None:

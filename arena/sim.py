@@ -273,3 +273,31 @@ def validate(cfg: dict, prices: pd.DataFrame, genomes: list[dict], seed: int = 1
     spy = prices["SPY"].iloc[start:]
     bench = cfg["starting_money_per_bot"] * cfg["starting_bots"] * spy.iloc[-1] / spy.iloc[0]
     return bots, pool, events, last, round(float(bench), 2)
+
+
+def record_world(genomes, cfg, rng, real_prices, make_world_fn, days=320):
+    """A short 'highlight reel' for the website: the given bots play one year in a
+    brand-new random world under the real arena rules (monthly firing, kids, clones)."""
+    import numpy as _np
+    nrng = _np.random.default_rng(rng.randint(0, 10**9))
+    world, wnews, events = make_world_fn(real_prices, nrng, days=days + 220)
+    cache = ScoreCache(world)
+    start = 210
+    first = str(world.index[start].date())
+    bots = [Bot(id=new_id(rng), genome=g, cash=cfg["starting_money_per_bot"], born=first) for g in genomes]
+    pool, ev = run_bots(bots, world, cache, cfg, start, len(world), rng=rng, monthly=True,
+                        universe=cfg["universe"], record=True, news=wnews.to_numpy())
+    last = dict(zip(world.columns, world.iloc[-1]))
+    world_events = []
+    for e in events:  # "day N: ..." -> real date of that day
+        try:
+            d = int(e.split(":")[0].split()[1])
+            if d >= start:
+                world_events.append(f"{world.index[d].date()}: WORLD EVENT - {e.split(':', 1)[1].strip()}")
+        except Exception:
+            pass
+    return {"mode": "training world", "started": first, "pool": pool,
+            "money_in": cfg["starting_money_per_bot"] * len(genomes),
+            "bots": [b.to_dict() for b in bots], "events": sorted(ev + world_events),
+            "last_prices": {k: float(v) for k, v in last.items()},
+            "world_events": len(world_events)}

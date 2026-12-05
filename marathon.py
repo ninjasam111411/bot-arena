@@ -23,7 +23,7 @@ import pandas as pd
 from arena import report
 from arena.engine import Bot, crossover, mutate, new_id, random_genome
 from arena.news import news_signal
-from arena.sim import (ScoreCache, download_prices, load_prices, select_from,
+from arena.sim import (ScoreCache, download_prices, load_prices, record_world, select_from,
                        survival_scores, validate)
 from arena.synth import make_world
 
@@ -163,6 +163,12 @@ def main():
                                                  round(best_window, 2)]])[-600:]
             best_window = 0.0
             ck["updated"] = now()
+            try:  # a highlight reel of the current top 3 in a fresh random world, for the website
+                rep = record_world(pop[:3], cfg, rng, learn_px, make_world)
+                rep["label"] = f"World #{ck['worlds']} highlight at {ck['hours_done']:.1f}h"
+                ck["replay"] = rep
+            except Exception as e:
+                print(f"highlight skipped: {e}")
             publish_progress(ck, pop)
 
     ck["population"] = pop

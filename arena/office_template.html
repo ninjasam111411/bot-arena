@@ -51,6 +51,41 @@ button{font:inherit;color:inherit}
 </header>
 
 <style>
+.rbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 max(4vw,16px) 12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 14px}
+.rbar[hidden]{display:none}
+.play{width:46px;height:46px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:18px;cursor:pointer;flex:none}
+.rbar input[type=range]{flex:1 1 220px;accent-color:#4f8cff;height:44px}
+.rdate{font:600 18px Fredoka,sans-serif;white-space:nowrap;min-width:150px}
+.rdate span{display:block;font:400 12px Nunito,sans-serif;color:var(--mut)}
+.speed button{padding:6px 10px;min-height:36px;font-size:13px}
+.ticker{flex:1 1 100%;font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:21px}
+.ticker b{color:var(--ink)}
+.pop{position:absolute;left:50%;top:18px;transform:translateX(-50%);font:700 15px Fredoka,sans-serif;pointer-events:none;animation:floatup 1.3s ease-out forwards;white-space:nowrap;text-shadow:0 1px 0 rgba(255,255,255,.6)}
+.pop.up{color:#0f8a57}.pop.down{color:#d6333a}
+.bubble{position:absolute;left:8px;top:6px;background:#ffcf3f;color:#3a2a00;font:700 11px Fredoka,sans-serif;border-radius:10px;padding:3px 8px;pointer-events:none;animation:floatup 1.6s ease-out forwards;white-space:nowrap}
+.bubble.sell{background:#cfe4ff;color:#0b2d5c}
+@keyframes floatup{0%{opacity:0;transform:translate(-50%,8px)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-34px)}}
+.bubble{animation-name:floatup2}@keyframes floatup2{0%{opacity:0;transform:translateY(6px)}15%{opacity:1}100%{opacity:0;transform:translateY(-26px)}}
+.desk.born{animation:bornin .6s ease-out}@keyframes bornin{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.1)}100%{transform:none;opacity:1}}
+.desk.fired svg{filter:grayscale(1);opacity:.55}
+.desk.fired::after{content:"FIRED";position:absolute;top:44px;left:50%;transform:translateX(-50%) rotate(-14deg);border:3px solid #d6333a;color:#d6333a;font:700 20px Fredoka,sans-serif;padding:0 8px;border-radius:6px;background:rgba(255,255,255,.75)}
+.desk.broke::after{content:"BROKE"}
+.desk[hidden]{display:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chips button{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:4px 10px 4px 4px;cursor:pointer;min-height:44px;font-size:13px}
+.chips svg{width:32px;height:32px}
+</style>
+<section class="rbar" id="rbar" hidden aria-label="Replay controls">
+  <button class="play" id="rPlay" aria-label="Play">▶</button>
+  <div class="rdate" id="rDate">—<span>day 0</span></div>
+  <input type="range" id="rRange" min="0" max="1" value="0" aria-label="Scrub through days">
+  <div class="seg speed" role="group" aria-label="Speed">
+    <button data-sp="1" aria-pressed="false">1×</button><button data-sp="4" aria-pressed="true">4×</button><button data-sp="16" aria-pressed="false">16×</button>
+  </div>
+  <div class="ticker" id="rTick" aria-live="off"></div>
+</section>
+
+<style>
 .office{position:relative;margin:0 max(4vw,16px);border-radius:22px;overflow:hidden;border:1px solid var(--line);background:var(--wall)}
 .win{height:120px;background:linear-gradient(#0e1830,var(--sky));position:relative;border-bottom:10px solid var(--wall)}
 .win svg{position:absolute;inset:0;width:100%;height:100%}
@@ -148,7 +183,7 @@ const NEWS = {off:'Ignores the news', follow:'Only buys when news is upbeat', co
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = v => '$' + (+v).toFixed(2);
 let view = DATA && DATA.live && DATA.live.bots && DATA.live.bots.length ? 'live' : 'sim';
-const S = () => (DATA && DATA[view]) || {bots: [], events: []};
+const S = () => (view === 'train' ? (DATA && DATA.train && DATA.train.world) : (DATA && DATA[view])) || {bots: [], events: []};
 
 function equity(b, st){ let v = b.cash; const p = b.position;
   if (p) v += p.qty * ((st.last_prices || {})[p.symbol] ?? p.entry_price); return v; }
@@ -166,8 +201,9 @@ function robot(color, mood, size){ // mood: 1 up, -1 down, 0 flat
     <rect x="-20" y="16" width="40" height="22" rx="8" fill="${color}" opacity=".85"/>
     <rect x="-24" y="14" width="48" height="4" rx="2" fill="rgba(255,255,255,.35)"/></g>`;
 }
-function deskSvg(b, st){
-  const pct = monthPct(b, st), mood = pct > 0.002 ? 1 : pct < -0.002 ? -1 : 0;
+function deskSvg(b, st, forceMood){
+  const pct = st ? monthPct(b, st) : 0;
+  const mood = forceMood !== undefined ? forceMood : pct > 0.002 ? 1 : pct < -0.002 ? -1 : 0;
   const glow = mood > 0 ? '#16a36a' : mood < 0 ? '#e5484d' : '#7d8597';
   const c = COLORS[b.genome.strategy] || '#888';
   return `<svg viewBox="0 0 132 132" aria-hidden="true">
@@ -199,12 +235,19 @@ function renderTrain(){
     [(m.generations||0).toLocaleString(), 'generations'], [(m.real_rounds||0).toLocaleString(), 'real-history rounds']]
     .map(([a,b]) => `<div><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('') : '';
   const top = (m && m.top) || [];
-  document.getElementById('floor').innerHTML = top.length ? top.map((g,i) => `<button class="desk" data-trainee="${i}" aria-label="Trainee ${i+1}">
-      ${deskSvg({genome:g, cash:20, month_start:20}, {})}<span class="tag"><b>#${i+1}</b> · ${esc((PLAIN[g.strategy]||g.strategy).split(' ').slice(0,3).join(' '))}…</span></button>`).join('')
-    : '<div class="empty">Trainees show up after the first 10 minutes of a marathon.</div>';
-  document.getElementById('staff').innerHTML = '<span class="sub">Trainees don\'t get fired — the weakest are replaced every generation.</span>';
-  document.getElementById('log').innerHTML = ((m && m.log) || []).slice().reverse().map(e => `<li>${esc(e)}</li>`).join('') || '<li class="sub">Nothing yet.</li>';
-  document.getElementById('note').textContent = 'Trainees are the top of the training population right now. The best ones only join the real office if they beat the current bots on real prices.';
+  document.getElementById('tNums').insertAdjacentHTML('afterend', '');
+  const chipsHtml = top.length ? `<h3 style="font-size:16px;margin-top:16px">Top trainees right now</h3><div class="chips">${top.map((g,i) =>
+      `<button data-trainee="${i}"><svg viewBox="0 0 132 132" aria-hidden="true">${robot(COLORS[g.strategy]||'#888',0,.9)}</svg>#${i+1} ${esc((PLAIN[g.strategy]||g.strategy).split(' ').slice(0,3).join(' '))}…</button>`).join('')}</div>` : '';
+  let chipsBox = document.getElementById('tChips'); if (!chipsBox){ chipsBox = document.createElement('div'); chipsBox.id = 'tChips'; document.getElementById('tNums').after(chipsBox); }
+  chipsBox.innerHTML = chipsHtml;
+  if (m && m.world_replay){
+    startReplay(m.world_replay, {autoplay: true, loop: true, label: (m.world && m.world.label) || 'Training world ·'});
+  } else {
+    document.getElementById('floor').innerHTML = '<div class="empty">The first training highlight appears about 10 minutes into a marathon.</div>';
+  }
+  document.getElementById('staff').innerHTML = '<span class="sub">In the highlight above, fired bots get stamped and leave. Over the whole marathon the weakest trainees are replaced every generation.</span>';
+  if (!(m && m.world_replay)) document.getElementById('log').innerHTML = ((m && m.log) || []).slice().reverse().map(e => `<li>${esc(e)}</li>`).join('') || '<li class="sub">Nothing yet.</li>';
+  document.getElementById('note').textContent = 'The office above replays the current top 3 trainees living through one brand-new random world with the real rules (worst of the month gets fired, rich bots build kids). A new highlight arrives every 10 minutes.';
   drawTrainChart();
   ['btnLive','btnSim','btnTrain'].forEach(b => document.getElementById(b).setAttribute('aria-pressed', b==='btnTrain'));
 }
@@ -228,7 +271,90 @@ function openTrainee(i){
   document.body.classList.add('open'); document.getElementById('pClose').focus();
 }
 
+
+/* ---------------- replay: watch the bots day by day ---------------- */
+let R = null, speed = 4;
+const rbar = document.getElementById('rbar'), rPlay = document.getElementById('rPlay'),
+      rRange = document.getElementById('rRange'), rDate = document.getElementById('rDate'), rTick = document.getElementById('rTick');
+function fmtDate(d){ try { return new Date(d + 'T12:00:00').toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}); } catch(e){ return d; } }
+function stopTimer(){ if (R && R.timer){ clearInterval(R.timer); R.timer = null; } rPlay.textContent = '▶'; rPlay.setAttribute('aria-label','Play'); }
+function stopReplay(){ stopTimer(); R = null; rbar.hidden = true; }
+function valAt(b, i){ for (let k = Math.min(i, b.eq.length-1); k >= 0; k--) if (b.eq[k] != null) return b.eq[k]; return null; }
+function startReplay(rep, opts){
+  stopTimer();
+  const n = rep.dates.length;
+  const tradesAt = {}, evAt = {};
+  rep.bots.forEach((b, bi) => { b.born = b.eq.findIndex(v => v != null); (b.t||[]).forEach(t => (tradesAt[t[0]] ||= []).push([bi, t[1], t[2]])); });
+  (rep.ev||[]).forEach(e => (evAt[e[0]] ||= []).push(e[1]));
+  const floor = document.getElementById('floor');
+  floor.innerHTML = rep.bots.map(b => `<button class="desk" data-id="${esc(b.id)}" hidden aria-label="${esc(b.id)}">
+     <span class="kidbadge" hidden></span><span class="rs"></span>
+     <span class="tag"><b>${esc(b.id.replace('bot-',''))}</b> · <span class="v">$20.00</span></span></button>`).join('')
+     || '<div class="empty">Nothing to replay yet.</div>';
+  const els = [...floor.querySelectorAll('.desk')];
+  R = {rep, n, els, tradesAt, evAt, acc: [], lastPop: [], i: opts.start ?? 0, loop: !!opts.loop, timer: null, moods: [], label: opts.label || ''};
+  rbar.hidden = false; rRange.max = n - 1; rRange.value = R.i;
+  document.getElementById('log').innerHTML = '';
+  frame(R.i, false);
+  if (opts.autoplay) play();
+}
+function frame(i, animate){
+  const {rep, els} = R; let total = 0, alive = 0;
+  const thr = 0.05;
+  rep.bots.forEach((b, bi) => {
+    const el = els[bi], fired = b.d != null && i >= b.d;
+    const vis = b.born >= 0 && i >= b.born && (b.d == null || i <= b.d + 6);
+    el.hidden = !vis; if (!vis) return;
+    const v = valAt(b, i), pv = i > 0 ? valAt(b, i-1) : v;
+    const mood = fired ? -1 : (v != null && pv != null) ? (v > pv + 0.004 ? 1 : v < pv - 0.004 ? -1 : 0) : 0;
+    if (R.moods[bi] !== mood){ R.moods[bi] = mood; el.querySelector('.rs').innerHTML = deskSvg({genome:{strategy:b.s}}, null, mood); }
+    el.classList.toggle('fired', fired); el.classList.toggle('broke', fired && /money/.test(b.r||''));
+    const vv = el.querySelector('.v'); vv.textContent = money(v ?? 0); vv.className = 'v ' + ((v ?? 20) >= 20 ? 'up' : 'down');
+    if (!fired){ total += v ?? 0; alive++; }
+    const kids = rep.bots.filter(k => k.p === b.id && k.born >= 0 && k.born <= i).length, kb = el.querySelector('.kidbadge');
+    kb.hidden = !kids; kb.textContent = `${kids} kid${kids>1?'s':''}`;
+    if (animate){
+      if (i === b.born && i > 0){ el.classList.remove('born'); void el.offsetWidth; el.classList.add('born'); }
+      // add up the change and show it at most every 0.7s per desk, so numbers stay readable
+      R.acc[bi] = (R.acc[bi] || 0) + ((v ?? 0) - (pv ?? 0));
+      const now = performance.now(), d = R.acc[bi];
+      if (!fired && now - (R.lastPop[bi] || 0) > 700 && Math.abs(d) >= thr){
+        R.lastPop[bi] = now; R.acc[bi] = 0;
+        el.querySelectorAll('.pop').forEach(x => x.remove());
+        const p = document.createElement('span'); p.className = 'pop ' + (d > 0 ? 'up' : 'down');
+        p.textContent = (d > 0 ? '+' : '−') + '$' + Math.abs(d).toFixed(2); p.onanimationend = () => p.remove(); el.appendChild(p); }
+    }
+  });
+  if (animate) (R.tradesAt[i] || []).forEach(([bi, side, sym]) => { const el = els[bi]; if (!el || el.hidden) return;
+    el.querySelectorAll('.bubble').forEach(x => x.remove());
+    const p = document.createElement('span'); p.className = 'bubble ' + side; p.textContent = `${side === 'buy' ? 'BUY' : 'SELL'} ${sym}`;
+    p.onanimationend = () => p.remove(); el.appendChild(p); });
+  const evs = R.evAt[i] || [];
+  if (evs.length){ rTick.innerHTML = `<b>${esc(fmtDate(rep.dates[i]))}:</b> ${esc(evs[evs.length-1])}`;
+    if (animate){ const log = document.getElementById('log'); log.insertAdjacentHTML('afterbegin', evs.map(e => `<li><b>${esc(rep.dates[i])}</b> ${esc(e)}</li>`).join(''));
+      while (log.children.length > 40) log.lastChild.remove(); } }
+  rDate.innerHTML = `${esc(fmtDate(rep.dates[i]))}<span>${esc(R.label)} day ${i+1} of ${R.n}</span>`;
+  rRange.value = i;
+  document.getElementById('stats').innerHTML = [[money(total), `${alive} bots working`], [alive, 'at their desks']]
+    .slice(0,1).map(([a,b]) => `<div class="stat"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('');
+}
+function play(){
+  if (!R) return; stopTimer();
+  if (R.i >= R.n - 1) R.i = 0;
+  rPlay.textContent = '⏸'; rPlay.setAttribute('aria-label','Pause');
+  R.timer = setInterval(() => {
+    if (R.i >= R.n - 1){ if (R.loop){ stopTimer(); setTimeout(() => { if (R && R.loop){ R.i = 0; document.getElementById('log').innerHTML=''; play(); } }, 2500); } else stopTimer(); return; }
+    R.i++; frame(R.i, true);
+  }, 1000 / (4 * speed));
+}
+rPlay.onclick = () => { if (!R) return; R.timer ? stopTimer() : play(); };
+rRange.oninput = () => { if (!R) return; stopTimer(); R.i = +rRange.value; frame(R.i, false); };
+document.querySelectorAll('.speed button').forEach(b => b.onclick = () => {
+  speed = +b.dataset.sp; document.querySelectorAll('.speed button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  if (R && R.timer) play(); });
+
 function render(){
+  stopReplay();
   if (view === 'train') return renderTrain();
   document.body.classList.remove('istrain');
   const st = S(), bots = st.bots || [];
@@ -260,6 +386,11 @@ function render(){
   document.getElementById('btnLive').setAttribute('aria-pressed', view==='live');
   document.getElementById('btnSim').setAttribute('aria-pressed', view==='sim');
   document.getElementById('btnTrain').setAttribute('aria-pressed', 'false');
+  const rep = DATA && DATA.replays && DATA.replays[view];
+  if (view === 'sim' && rep) startReplay(rep, {autoplay: true, label: 'Practice run ·'});
+  else if (view === 'live' && rep){ startReplay(rep, {autoplay: false, start: rep.dates.length - 1, label: 'Live ·'});
+    document.getElementById('note').textContent = 'Press play to rewatch every trading day so far.'; }
+  else if (view === 'live') document.getElementById('note').textContent = 'The bots trade once each weekday at 2:30pm ET. Their money starts moving after the first trading days; then press play here to rewatch them.';
 }
 
 function chart(svg, hist){
