@@ -46,6 +46,7 @@ button{font:inherit;color:inherit}
   <div class="seg" role="group" aria-label="Which office">
     <button id="btnLive" aria-pressed="true">Live office</button>
     <button id="btnSim" aria-pressed="false">Practice run</button>
+    <button id="btnTrain" aria-pressed="false">Training room</button>
   </div>
 </header>
 
@@ -73,6 +74,26 @@ button{font:inherit;color:inherit}
   </section>
   <div class="legend" id="legend"></div>
 </main>
+
+<style>
+.trainbox{margin:0 max(4vw,16px) 0;display:none;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);align-items:stretch;margin-top:16px}
+.istrain .trainbox{display:grid}
+.tcard{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.bar{height:14px;border-radius:99px;background:var(--line);overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#22b07d,#4f8cff);border-radius:99px}
+.tnums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.tnums b{display:block;font:600 22px/1.2 Fredoka,sans-serif}.tnums span{font-size:13px;color:var(--mut)}
+.tchart{position:relative;height:220px}.tchart svg{position:absolute;inset:0;width:100%;height:100%}
+@media(max-width:760px){.trainbox{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="trainbox" aria-label="Training progress">
+  <div class="tcard"><h2 style="font-size:20px">Marathon training</h2><div class="sub" id="tSub"></div>
+    <div class="bar" aria-hidden="true"><i id="tBar" style="width:0"></i></div><div class="sub" id="tPct"></div>
+    <div class="tnums" id="tNums"></div></div>
+  <div class="tcard"><h2 style="font-size:20px">Best survival per 10 minutes</h2>
+    <div class="sub">Months the best trainee survived in groups of 3 (12 = lived the whole year)</div>
+    <div class="tchart"><svg id="tChart"></svg></div></div>
+</section>
 
 <style>
 .band{padding:22px max(4vw,16px)}
@@ -165,7 +186,51 @@ function city(){ const s = document.getElementById('city'); const W = s.clientWi
     x += w + 6; i++; }
   s.innerHTML = `<circle cx="${W-60}" cy="30" r="14" fill="#fff4cf" opacity=".9"/>` + out; }
 
+function renderTrain(){
+  const m = (DATA && DATA.train) || null;
+  document.body.classList.add('istrain');
+  document.getElementById('sub').textContent = m ? `Training in made-up worlds full of crashes, rallies and news shocks · updated ${m.updated || m.started || '—'}` : 'No marathon has run yet.';
+  document.getElementById('stats').innerHTML = '';
+  const hrs = m ? (m.hours_done||0) : 0, tot = m ? (m.total_hours||24) : 24;
+  document.getElementById('tBar').style.width = Math.min(100, hrs/tot*100) + '%';
+  document.getElementById('tPct').textContent = m ? (m.finished ? 'Finished' + (m.result ? ` · real test: $60 → $${(+m.result.test_total).toFixed(2)} (current bots $${(+m.result.current_bots_test_total).toFixed(2)}) · ${m.released ? 'new bots released' : 'kept current bots'}` : '') : `${hrs.toFixed(1)} of ${tot} hours`) : '';
+  document.getElementById('tSub').textContent = m ? `Started ${m.started}` : '';
+  document.getElementById('tNums').innerHTML = m ? [[ (m.worlds||0).toLocaleString(), 'random worlds'], [(m.events_seen||0).toLocaleString(), 'random events survived'],
+    [(m.generations||0).toLocaleString(), 'generations'], [(m.real_rounds||0).toLocaleString(), 'real-history rounds']]
+    .map(([a,b]) => `<div><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('') : '';
+  const top = (m && m.top) || [];
+  document.getElementById('floor').innerHTML = top.length ? top.map((g,i) => `<button class="desk" data-trainee="${i}" aria-label="Trainee ${i+1}">
+      ${deskSvg({genome:g, cash:20, month_start:20}, {})}<span class="tag"><b>#${i+1}</b> · ${esc((PLAIN[g.strategy]||g.strategy).split(' ').slice(0,3).join(' '))}…</span></button>`).join('')
+    : '<div class="empty">Trainees show up after the first 10 minutes of a marathon.</div>';
+  document.getElementById('staff').innerHTML = '<span class="sub">Trainees don\'t get fired — the weakest are replaced every generation.</span>';
+  document.getElementById('log').innerHTML = ((m && m.log) || []).slice().reverse().map(e => `<li>${esc(e)}</li>`).join('') || '<li class="sub">Nothing yet.</li>';
+  document.getElementById('note').textContent = 'Trainees are the top of the training population right now. The best ones only join the real office if they beat the current bots on real prices.';
+  drawTrainChart();
+  ['btnLive','btnSim','btnTrain'].forEach(b => document.getElementById(b).setAttribute('aria-pressed', b==='btnTrain'));
+}
+function drawTrainChart(){ const m = (DATA && DATA.train) || null; const svg = document.getElementById('tChart'), pr = (m && m.progress) || [];
+  if (view !== 'train') return; { const W = svg.clientWidth, H = svg.clientHeight, P = 26;
+    if (pr.length < 2){ svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="14" fill="currentColor" opacity=".6">The chart fills in every 10 minutes</text>`; return; }
+    const ys = pr.map(p => p[4]), hi = Math.max(12, ...ys), x = i => P + i*(W-2*P)/(pr.length-1), y = v => H-P-v*(H-2*P)/hi;
+    svg.innerHTML = [0,3,6,9,12].map(v => `<line x1="${P}" x2="${W-8}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".12"/><text x="2" y="${y(v)+4}" font-size="11" fill="currentColor" opacity=".6">${v}</text>`).join('')
+      + `<polyline points="${ys.map((v,i)=>x(i).toFixed(1)+','+y(v).toFixed(1)).join(' ')}" fill="none" stroke="#4f8cff" stroke-width="2.5"/>`
+      + `<text x="${P}" y="${H-6}" font-size="11" fill="currentColor" opacity=".6">${esc(pr[0][1])}h</text><text x="${W-8}" y="${H-6}" text-anchor="end" font-size="11" fill="currentColor" opacity=".6">${esc(pr[pr.length-1][1])}h</text>`; }}
+const trainRO = new ResizeObserver(drawTrainChart); trainRO.observe(document.getElementById('tChart'));
+
+function openTrainee(i){
+  const g = ((DATA.train||{}).top||[])[i]; if (!g) return; const c = COLORS[g.strategy] || '#888';
+  document.getElementById('panel').innerHTML = `<div class="ph"><svg viewBox="0 0 132 132" aria-hidden="true">${robot(c,0,.95)}</svg>
+    <div><h3 id="pName">Trainee #${i+1}</h3><div class="sub">In training · not trading yet</div></div><button class="close" id="pClose" aria-label="Close">✕</button></div>
+    <dl><dt>How it trades</dt><dd>${esc(PLAIN[g.strategy]||g.strategy)}</dd><dt>News</dt><dd>${esc(NEWS[g.news_mode||'off'])}</dd>
+    <dt>Looks back</dt><dd>${esc(g.lookback)} days</dd><dt>Safety stop</dt><dd>Sells if down ${(g.stop_loss*100).toFixed(0)}%</dd>
+    <dt>Profit target</dt><dd>Sells if up ${(g.take_profit*100).toFixed(0)}%</dd><dt>Bets per trade</dt><dd>${(g.risk*100).toFixed(0)}% of its cash</dd>
+    <dt>Builds a kid at</dt><dd>${money(Math.max(g.reproduce_at||40,40))}</dd><dt>Can trade</dt><dd>${esc((g.assets||[]).join(', '))}</dd></dl>`;
+  document.body.classList.add('open'); document.getElementById('pClose').focus();
+}
+
 function render(){
+  if (view === 'train') return renderTrain();
+  document.body.classList.remove('istrain');
   const st = S(), bots = st.bots || [];
   const alive = bots.filter(b => b.alive).sort((a,b) => equity(b,st) - equity(a,st));
   const dead = bots.filter(b => !b.alive);
@@ -194,6 +259,7 @@ function render(){
   document.getElementById('legend').innerHTML = Object.entries(COLORS).map(([k,c]) => `<span><i style="background:${c}"></i>${esc(PLAIN[k])}</span>`).join('');
   document.getElementById('btnLive').setAttribute('aria-pressed', view==='live');
   document.getElementById('btnSim').setAttribute('aria-pressed', view==='sim');
+  document.getElementById('btnTrain').setAttribute('aria-pressed', 'false');
 }
 
 function chart(svg, hist){
@@ -247,15 +313,20 @@ function openBot(id){
 function closeBot(){ document.body.classList.remove('open'); if (lastFocus) lastFocus.focus(); }
 
 document.addEventListener('click', e => {
+  const tr = e.target.closest('[data-trainee]');
+  if (tr){ lastFocus = tr; openTrainee(+tr.dataset.trainee); return; }
   const t = e.target.closest('[data-id]');
   if (t){ if (!e.target.closest('#panel')) lastFocus = t; openBot(t.dataset.id); return; }
   if (e.target.id === 'scrim' || e.target.id === 'pClose') closeBot();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeBot(); });
-document.getElementById('btnLive').onclick = () => { view = 'live'; render(); };
-document.getElementById('btnSim').onclick = () => { view = 'sim'; render(); };
+document.getElementById('btnLive').onclick = () => { view = 'live'; try{history.replaceState(null,'',location.pathname)}catch(e){} render(); };
+document.getElementById('btnSim').onclick = () => { view = 'sim'; try{history.replaceState(null,'',location.pathname)}catch(e){} render(); };
+document.getElementById('btnTrain').onclick = () => { view = 'train'; try{history.replaceState(null,'','#training')}catch(e){} render(); };
+if (location.hash === '#training') view = 'train';
 const cityRO = new ResizeObserver(city); cityRO.observe(document.getElementById('city'));
 render();
+if (/^https?:/.test(location.protocol) && !/claude\.ai|claudeusercontent/.test(location.host)) setTimeout(() => location.reload(), 5*60*1000);
 }
 </script>
 </body>

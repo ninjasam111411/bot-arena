@@ -10,6 +10,8 @@ beats the bots that are running now.
 """
 import argparse
 import json
+import os
+import subprocess
 import random
 import time
 from datetime import datetime, timezone
@@ -31,6 +33,38 @@ CKPT = ROOT / "state" / "marathon.json"
 
 def now():
     return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+
+def _git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+
+
+def publish_progress(ck, pop):
+    """Save progress, rebuild the office page and push, so the website updates
+    while training is still going (pushing only happens on GitHub)."""
+    from arena import office
+    ck["top"] = pop[:8]
+    CKPT.write_text(json.dumps(ck))
+    on_github = bool(os.environ.get("GITHUB_ACTIONS"))
+    if on_github:  # get the latest live bots before drawing the office
+        _git("fetch", "-q", "origin", "main")
+        _git("checkout", "origin/main", "--", "state/arena.json", "state/simulation.json", "state/training.json")
+    try:
+        arena_file = ROOT / "state" / "arena.json"
+        live = json.loads(arena_file.read_text()) if arena_file.exists() else None
+        office.build(live, marathon=ck)
+    except Exception as e:
+        print(f"office rebuild skipped: {e}")
+    if not on_github:
+        return
+    _git("add", "state/marathon.json", "docs/office.html")
+    _git("commit", "-q", "-m", f"Marathon progress {ck['hours_done']:.1f}h")
+    r = _git("pull", "-q", "--rebase", "-X", "theirs", "origin", "main")
+    if r.returncode == 0:
+        r = _git("push", "-q", "origin", "HEAD:main")
+    if r.returncode != 0:
+        _git("rebase", "--abort")
+        print(f"push skipped: {r.stderr.strip()[:200]}")
 
 
 def evolve(pop, prices, news, cfg, rng, gens, log):
@@ -98,6 +132,7 @@ def main():
     last_save = time.time()
     print(f"Marathon: {ck['hours_done']:.1f}/{args.total_hours}h done, this run up to {budget / 3600:.1f}h")
 
+    best_window = 0.0
     while time.time() - t0 < budget:
         if rng.random() < 0.25:  # stay grounded in real history now and then
             pop, best = evolve(pop, learn_px, learn_news, cfg, rng, 2, print)
@@ -112,12 +147,18 @@ def main():
             ck["events_seen"] += len(events)
             msg = f"world #{ck['worlds']} ({len(events)} events, e.g. {events[0] if events else 'calm'}): best {best:.2f} months"
         print(msg)
-        ck["log"] = (ck["log"] + [msg])[-300:]
-        if time.time() - last_save > 600:  # checkpoint every 10 min
+        best_window = max(best_window, best)
+        ck["log"] = (ck["log"] + [f"{now()} {msg}"])[-300:]
+        ck.setdefault("progress", [])
+        if time.time() - last_save > 600:  # checkpoint + update the website every 10 min
             ck["population"] = pop
             ck["hours_done"] = round(ck["hours_done"] + (time.time() - last_save) / 3600, 3)
             last_save = time.time()
-            CKPT.write_text(json.dumps(ck))
+            ck["progress"] = (ck["progress"] + [[now(), ck["hours_done"], ck["worlds"], ck["events_seen"],
+                                                 round(best_window, 2)]])[-600:]
+            best_window = 0.0
+            ck["updated"] = now()
+            publish_progress(ck, pop)
 
     ck["population"] = pop
     ck["hours_done"] = round(ck["hours_done"] + (time.time() - last_save) / 3600, 3)
@@ -176,7 +217,13 @@ def main():
         else:
             ck["released"] = False
             print("Not better than the current bots -> kept the current ones.")
+    ck["top"] = pop[:8]
     CKPT.write_text(json.dumps(ck))
+    try:
+        from arena import office
+        office.build(json.loads(arena_file.read_text()) if arena_file.exists() else None, marathon=ck)
+    except Exception as e:
+        print(f"office rebuild skipped: {e}")
     Path(ROOT / "marathon_done.txt").write_text("yes" if done else "no")
 
 
