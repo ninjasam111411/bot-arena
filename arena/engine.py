@@ -206,7 +206,8 @@ def decide(bot: Bot, scores: dict[str, float], prices: dict[str, float], cfg: di
         if p is None or np.isnan(p):
             return None
         change = p / pos["entry_price"] - 1
-        if change <= -g["stop_loss"] or stormy:  # safety exits always work
+        stop = min(g["stop_loss"], cfg.get("max_stop_loss", 0.25))  # hard cap: no bot rides a loss past 25%
+        if change <= -stop or stormy:  # safety exits always work
             return ("sell", pos["symbol"])
         if pos["days"] < hold_min:  # patience: fewer trades = fewer fees
             return None

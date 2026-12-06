@@ -68,5 +68,12 @@
   "site_url": "https://bot-arena-b8b.pages.dev",
   "_universe_help": "What the bots may trade. SH and PSQ go UP when the S&P 500 / Nasdaq go down, so bots can profit from falling markets without borrowing (they can never lose more than they put in).",
   "market": "big",
-  "_market_help": "'big' = bots train and trade on every S&P 500 + Nasdaq-100 company plus the universe list (~550 assets). 'normal' = only the universe list."
+  "_market_help": "'big' = bots train and trade on every S&P 500 + Nasdaq-100 company plus the universe list (~550 assets). 'normal' = only the universe list.",
+  "max_stop_loss": 0.25,
+  "crash_watch": {
+    "market_drop_alert": 0.02,
+    "market_drop_sell": 0.04,
+    "position_day_drop_sell": 0.08
+  },
+  "_crash_help": "Safety: no position may lose more than max_stop_loss (25%). The crash watch checks every hour while the market is open: S&P 500 down 2% today -> alert; down 4% -> bots sell stocks; any holding down 8% today -> that bot sells."
 }

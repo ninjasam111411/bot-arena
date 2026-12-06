@@ -1,0 +1,37 @@
+name: 6 - Crash watch
+
+on:
+  schedule:
+    - cron: "41 14-20 * * 1-5"   # hourly 9:41am-3:41pm ET in winter while the market is open (shift one hour earlier after clocks change in March)
+    - cron: "41 */4 * * 0,6"     # weekends: every 4 hours for crypto
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: arena
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Check for crashes and safety stops
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALLOW_LIVE: ${{ secrets.ALLOW_LIVE }}
+        run: python watch.py
+      - name: Save
+        run: |
+          git config user.name "bot-arena"
+          git config user.email "bot-arena@users.noreply.github.com"
+          git add state docs
+          git commit -m "Crash watch" || exit 0
+          for i in 1 2 3; do git pull --rebase --autostash -X theirs && git push && break; sleep 5; done

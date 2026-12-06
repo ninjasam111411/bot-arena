@@ -66,6 +66,15 @@ The workflow **0 - Collect news mood** uses the New York Times' official Article
 
 After every trading day, the bots send a summary to the free **ntfy** app: total money, each bot's change, trades, firings, kids and the trust test. They also send one when a marathon finishes. Install ntfy, tap **+**, and subscribe to the topic in `config.json` (`ntfy_topic`). Every weekday at about **7:30am ET** a second message (workflow **5 - Morning plans**) lists what each bot plans to do that day: buy, sell, keep holding (with its stop and target prices), or wait. Workflow **4 - Send a test notification** checks that it works.
 
+## Crash protection
+
+- **Hard loss cap:** no bot can hold a position that's lost more than 25%. Its own stop can be tighter, never looser.
+- **Crash watch** (workflow **6 - Crash watch**): checks every hour while the market is open, and every 4 hours on weekends for crypto.
+  - S&P 500 down **2%** today → alert on your phone.
+  - S&P 500 down **4%** today → bots sell their stocks (crash brake).
+  - Any holding down **8%** today, or past its safety stop → that bot sells right away.
+  - Buying the dip stays in the daily run, where dip-buying bots can grab bargains.
+
 ## Trust test (must pass before real money)
 
 The daily run refuses real money until all 3 checks pass. The office's Live tab shows them:
