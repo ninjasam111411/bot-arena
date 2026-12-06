@@ -26,8 +26,7 @@ def send(title: str, body: str, tags: str = "robot", priority: str = "default") 
 def daily_summary(state: dict, events_today: list[str], latest: dict, trust: dict | None) -> tuple[str, str]:
     def eq(b):
         v = b["cash"]
-        p = b.get("position")
-        if p:
+        for p in b.get("positions") or ([b["position"]] if b.get("position") else []):
             v += p["qty"] * latest.get(p["symbol"], p["entry_price"])
         return v
 
@@ -44,8 +43,8 @@ def daily_summary(state: dict, events_today: list[str], latest: dict, trust: dic
     for b in alive[:8]:
         h = b.get("history") or []
         d = eq(b) - (h[-2][1] if len(h) >= 2 else 20.0)
-        pos = b.get("position")
-        lines.append(f"{b['id'].replace('bot-', '')}: ${eq(b):.2f} ({d:+.2f}) {('· ' + pos['symbol']) if pos else '· cash'}")
+        held = [p["symbol"] for p in (b.get("positions") or [])]
+        lines.append(f"{b['id'].replace('bot-', '')}: ${eq(b):.2f} ({d:+.2f}) · {', '.join(held) if held else 'cash'}")
     news = [e.split(": ", 1)[-1] for e in events_today if "bought" in e or "sold" in e or "born" in e
             or "built" in e or "deleted" in e or "died" in e]
     if news:

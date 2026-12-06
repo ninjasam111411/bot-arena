@@ -344,7 +344,8 @@
    "donated": 0.0,
    "month_start": 20.0,
    "trades": [],
-   "history": []
+   "history": [],
+   "positions": []
   },
   {
    "id": "bot-2vf7c",
@@ -642,7 +643,8 @@
    "donated": 0.0,
    "month_start": 20.0,
    "trades": [],
-   "history": []
+   "history": [],
+   "positions": []
   },
   {
    "id": "bot-5p0xv",
@@ -979,7 +981,8 @@
    "donated": 0.0,
    "month_start": 20.0,
    "trades": [],
-   "history": []
+   "history": [],
+   "positions": []
   },
   {
    "id": "bot-trend",
@@ -1010,7 +1013,8 @@
     "reproduce_at": 40.0,
     "weather": "off",
     "hold_min": 10,
-    "protected": true
+    "protected": true,
+    "slots": 3
    },
    "cash": 20.0,
    "born": "2026-12-05",
@@ -1023,7 +1027,8 @@
    "donated": 0.0,
    "month_start": 20.0,
    "trades": [],
-   "history": []
+   "history": [],
+   "positions": []
   }
  ],
  "events": [

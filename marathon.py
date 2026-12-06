@@ -204,7 +204,7 @@ def main():
         if arena_file.exists():
             cur = json.loads(arena_file.read_text())
             live_now = cur.get("mode") == "alpaca_live" or any(
-                b.get("alive") and b.get("position") for b in cur["bots"]) and cur.get("mode") != "dryrun"
+                b.get("alive") and (b.get("positions") or b.get("position")) for b in cur["bots"]) and cur.get("mode") != "dryrun"
         if total > current and live_now:
             (ROOT / "state" / "candidates.json").write_text(json.dumps(
                 {"saved": now(), "test_total": round(total, 2), "genomes": top[:10]}, indent=1))

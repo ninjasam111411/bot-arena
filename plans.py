@@ -23,37 +23,29 @@ PLAIN = {"momentum": "rising-fastest", "mean_reversion": "dip-buying", "trend": 
 
 def bot_plan(b: Bot, scores, latest, cfg, news_z, market_ok) -> str:
     g, name = b.genome, b.id.replace("bot-", "")
-    act = decide(copy.deepcopy(b), scores, latest, cfg, news_z, market_ok)
+    acts = decide(copy.deepcopy(b), scores, latest, cfg, news_z, market_ok)
+    sells = {a[1] for a in acts if a[0] == "sell"}
+    buys = [a for a in acts if a[0] == "buy"]
     stormy = g.get("weather") == "on" and market_ok is False
-    if b.position:
-        p = b.position
+    parts = []
+    for p in b.positions:
         px = latest.get(p["symbol"], p["entry_price"])
         chg = px / p["entry_price"] - 1
-        stop = p["entry_price"] * (1 - g["stop_loss"])
-        target = p["entry_price"] * (1 + g["take_profit"])
-        if act and act[0] == "sell":
-            if stormy:
-                why = "market weather turned stormy"
-            elif chg <= -g["stop_loss"]:
-                why = "safety stop hit"
-            elif chg >= g["take_profit"]:
-                why = "profit target reached"
-            elif p["days"] + 1 >= g["hold_max"]:
-                why = "held long enough"
-            else:
-                why = "its signal faded"
-            return f"{name}: SELL {p['symbol']} ({chg:+.1%}) - {why}"
-        wait = max(0, g.get("hold_min", 1) - p["days"] - 1)
-        extra = f", must hold {wait} more day{'s' if wait != 1 else ''}" if wait else ""
-        return (f"{name}: keep {p['symbol']} ({chg:+.1%}) - sells below ${stop:,.2f} "
-                f"or above ${target:,.2f}{extra}")
-    if act and act[0] == "buy":
-        return f"{name}: BUY ${act[2]:.2f} of {act[1]} - best {PLAIN.get(g['strategy'], '')} signal"
-    if stormy:
-        return f"{name}: stay in cash - market weather is stormy"
-    if g.get("news_mode", "off") != "off" and news_z is not None:
-        return f"{name}: stay in cash - waiting for the right news mood"
-    return f"{name}: stay in cash - nothing passes its {PLAIN.get(g['strategy'], '')} test yet"
+        stop = p["entry_price"] * (1 - min(g["stop_loss"], cfg.get("max_stop_loss", 0.25)))
+        if p["symbol"] in sells:
+            why = ("market weather turned stormy" if stormy else
+                   "safety stop hit" if chg <= -min(g["stop_loss"], cfg.get("max_stop_loss", 0.25)) else
+                   "profit target reached" if chg >= g["take_profit"] else "its signal faded")
+            parts.append(f"SELL {p['symbol']} ({chg:+.1%}, {why})")
+        else:
+            parts.append(f"keep {p['symbol']} ({chg:+.1%}, sells below ${stop:,.2f})")
+    for a in buys:
+        parts.append(f"BUY ${a[2]:.2f} of {a[1]}")
+    if not parts:
+        parts.append("stay in cash - " + ("market weather is stormy" if stormy else
+                     f"nothing passes its {PLAIN.get(g['strategy'], '')} test yet"))
+    slots = g.get("slots", 1)
+    return f"{name} ({len(b.positions)}/{slots} slots): " + "; ".join(parts)
 
 
 def main():
@@ -84,9 +76,9 @@ def main():
     today = pd.Timestamp.now(tz="America/New_York")
     if state.get("last_month") and state["last_month"] != today.strftime("%Y-%m"):
         head.append("Today is judging day: the worst bot of last month gets fired and rich bots build kids")
-    buys = sum(" BUY " in l for l in lines)
-    sells = sum(" SELL " in l for l in lines)
-    title = f"Bot plans: {buys} buy, {sells} sell, {len(lines) - buys - sells} wait"
+    buys = sum(l.count("BUY ") for l in lines)
+    sells = sum(l.count("SELL ") for l in lines)
+    title = f"Bot plans: {buys} buy, {sells} sell"
     body = "\n".join(head + [""] + lines + ["", "Trades happen around 3:07pm ET. Plans use yesterday's prices."])
     print(title)
     print(body)

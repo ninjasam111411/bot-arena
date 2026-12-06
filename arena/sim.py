@@ -70,6 +70,27 @@ class RowView:
     def items(self):
         return zip(self.cols, self.arr)
 
+    def top_of(self, assets, prices: "RowView", k: int):
+        """Up to k assets with the highest positive scores that also have a price."""
+        key = (id(self.idx), tuple(assets))
+        ids = RowView._ids_cache.get(key)
+        if ids is None:
+            ids = np.array([self.idx[a] for a in assets if a in self.idx], dtype=int)
+            if len(RowView._ids_cache) > 20000:
+                RowView._ids_cache.clear()
+            RowView._ids_cache[key] = ids
+        if not len(ids):
+            return []
+        v = self.arr[ids]
+        ok = (v > 0) & ~np.isnan(v) & ~np.isnan(prices.arr[ids])
+        if not ok.any():
+            return []
+        vv = np.where(ok, v, -np.inf)
+        k = min(k, int(ok.sum()))
+        top = np.argpartition(-vv, k - 1)[:k] if k < len(vv) else np.arange(len(vv))
+        top = top[np.argsort(-vv[top])]
+        return [self.cols[ids[j]] for j in top if ok[j]]
+
     def best_of(self, assets, prices: "RowView"):
         """The asset with the highest positive score that also has a price, or None."""
         key = (id(self.idx), tuple(assets))
@@ -127,11 +148,11 @@ def run_bots(bots: list[Bot], prices: pd.DataFrame, cache: ScoreCache, cfg: dict
             if not b.alive:
                 continue
             sc = RowView(cache.get(b.genome)[t], idx, cols)
-            act = decide(b, sc, today, cfg, None if news is None else news[t], bool(cache.weather[t]))
-            if act and not np.isnan(fill.get(act[1], np.nan)):
-                apply_fill(b, act, fill[act[1]], d_next, cfg)
-            if b.position:
-                b.position["days"] += 1
+            for act in decide(b, sc, today, cfg, None if news is None else news[t], bool(cache.weather[t])):
+                if not np.isnan(fill.get(act[1], np.nan)):
+                    apply_fill(b, act, fill[act[1]], d_next, cfg)
+            for pos in b.positions:
+                pos["days"] += 1
             if check_death(b, fill, d_next, cfg):
                 events.append(f"{d_next}: {b.id} ran out of money")
             if record:
@@ -194,11 +215,11 @@ def _run_group(genomes, prices, cache, cfg, s, e, news):
             if not b.alive:
                 continue
             sc = RowView(cache.get(b.genome)[t], idx, cols)
-            act = decide(b, sc, today, cfg, None if news is None else news[t], bool(cache.weather[t]))
-            if act and not np.isnan(fill.get(act[1], np.nan)):
-                apply_fill(b, act, fill[act[1]], "", cfg)
-            if b.position:
-                b.position["days"] += 1
+            for act in decide(b, sc, today, cfg, None if news is None else news[t], bool(cache.weather[t])):
+                if not np.isnan(fill.get(act[1], np.nan)):
+                    apply_fill(b, act, fill[act[1]], "", cfg)
+            for pos in b.positions:
+                pos["days"] += 1
             check_death(b, fill, "", cfg)
         if dates[t + 1].month != dates[t].month:
             alive = [b for b in bots if b.alive]

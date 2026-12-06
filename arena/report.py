@@ -51,8 +51,7 @@ def build(state: dict, training: dict | None, path: Path | None = None) -> Path:
 
     def eq(b):
         cash = b["cash"]
-        pos = b.get("position")
-        if pos:
+        for pos in b.get("positions") or ([b["position"]] if b.get("position") else []):
             cash += pos["qty"] * last_prices.get(pos["symbol"], pos["entry_price"])
         return cash
 
@@ -64,8 +63,8 @@ def build(state: dict, training: dict | None, path: Path | None = None) -> Path:
     rows = []
     for rank, b in enumerate(alive, 1):
         g = b["genome"]
-        pos = b.get("position")
-        holding = f"{pos['symbol']} ({pos['days']}d)" if pos else "cash"
+        held = b.get("positions") or []
+        holding = ", ".join(f"{p['symbol']} ({p['days']}d)" for p in held) if held else "cash"
         rows.append(
             f"<tr><td>{rank}</td><td><b>{html.escape(b['id'])}</b><div class='muted'>gen {b['generation']}"
             f"{' · child of ' + html.escape(b['parent']) if b.get('parent') else ''}</div></td>"

@@ -49,9 +49,9 @@ def main():
     cw = cfg.get("crash_watch", {})
     state = json.loads(STATE.read_text())
     bots = [Bot.from_dict(b) for b in state["bots"]]
-    held = [b for b in bots if b.alive and b.position]
+    held = [(b, p) for b in bots if b.alive for p in list(b.positions)]
     weekend = is_weekend()
-    tickers = ["SPY"] + [b.position["symbol"] for b in held]
+    tickers = ["SPY"] + [p["symbol"] for _, p in held]
     now, prev = latest_prices(tickers)
     spy_day = now.get("SPY", np.nan) / prev.get("SPY", np.nan) - 1 if not weekend else 0.0
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -60,14 +60,14 @@ def main():
                                                          if (ROOT / "state" / "trust.json").exists() else False) else "dryrun",
                          now, print)
     events, sold = [], []
-    for b in held:
-        sym = b.position["symbol"]
+    for b, pos in held:
+        sym = pos["symbol"]
         if weekend and not is_crypto(sym):
             continue
         px = now.get(sym)
         if px is None or not broker.can_trade(sym):
             continue
-        change = px / b.position["entry_price"] - 1
+        change = px / pos["entry_price"] - 1
         day = px / prev[sym] - 1 if sym in prev else 0.0
         stop = min(b.genome["stop_loss"], cfg.get("max_stop_loss", 0.25))
         why = None
@@ -79,7 +79,7 @@ def main():
             why = f"crash brake (S&P 500 {spy_day:+.1%} today)"
         if why:
             try:
-                fill = broker.sell(sym, b.position["qty"])
+                fill = broker.sell(sym, pos["qty"])
                 apply_fill(b, ("sell", sym), fill, today, cfg)
                 msg = f"{b.id} sold {sym} at {fill:,.2f}: {why}, now ${b.cash:.2f}"
                 events.append(f"{today}: CRASH WATCH - {msg}")

@@ -1,10 +1,11 @@
 """Core rules shared by the simulator and the live runner.
 
-A bot = a genome (its strategy "DNA") + a wallet (cash + at most one position).
+A bot = a genome (its strategy "DNA") + a wallet (cash + up to `slots` holdings at once).
 """
 from __future__ import annotations
 
 import copy
+import math
 import random
 import string
 from dataclasses import dataclass, field, asdict
@@ -70,6 +71,8 @@ def random_genome(rng: random.Random, universe: list[str]) -> dict:
         "weather": rng.choice(["off", "on"]),
         # never sell before this many days (except the safety stop) - cuts fees
         "hold_min": rng.randint(1, 20),
+        # how many different things it holds at once (spreading out = smaller swings)
+        "slots": rng.randint(1, 5),
     }
 
 
@@ -83,7 +86,7 @@ def index_holders() -> list[dict]:
     out = []
     for assets in (["SPY"], ["QQQ"], ["SPY", "QQQ"], ["SPY", "QQQ", "DIA", "GLD"]):
         for weather in ("off", "on"):
-            out.append(dict(base, assets=assets, weather=weather, lookback=120))
+            out.append(dict(base, assets=assets, weather=weather, lookback=120, slots=len(assets)))
     return out
 
 
@@ -116,6 +119,9 @@ def mutate(genome: dict, rng: random.Random, universe: list[str], strength: floa
     if (structural and rng.random() < 0.1) or "weather" not in g:
         g["weather"] = rng.choice(["off", "on"])
     g["hold_min"] = nudge_int(g.get("hold_min", 1), 1, 40)
+    if structural and rng.random() < 0.2:
+        g["slots"] = int(min(8, max(1, g.get("slots", 1) + rng.choice([-1, 1]))))
+    g.setdefault("slots", 1)
     if structural and rng.random() < 0.3:  # add or drop one asset it is allowed to trade
         assets = set(g["assets"])
         if rng.random() < 0.5 and len(assets) > 2:
@@ -162,17 +168,32 @@ class Bot:
     alive: bool = True
     died: str | None = None
     death_reason: str | None = None
-    position: dict | None = None  # {symbol, qty, entry_price, entry_date, days}
+    position: dict | None = None  # legacy single holding (old saves); moved into positions on load
     donated: float = 0.0
     month_start: float = 20.0  # value at the start of this month (for smart tweaks)
     trades: list = field(default_factory=list)  # [[date, "buy"/"sell", symbol, price], ...]
     history: list = field(default_factory=list)  # [[date, equity], ...]
+    positions: list = field(default_factory=list)  # [{symbol, qty, entry_price, entry_date, days}, ...]
 
-    def equity(self, prices: dict[str, float]) -> float:
-        if not self.position:
-            return self.cash
-        p = prices.get(self.position["symbol"], self.position["entry_price"])
-        return self.cash + self.position["qty"] * p
+    def __post_init__(self):
+        if self.position:  # migrate old one-holding saves
+            self.positions = [self.position] + [p for p in self.positions if p["symbol"] != self.position["symbol"]]
+            self.position = None
+
+    def holding(self, symbol: str) -> dict | None:
+        for p in self.positions:
+            if p["symbol"] == symbol:
+                return p
+        return None
+
+    def equity(self, prices) -> float:
+        v = self.cash
+        for p in self.positions:
+            px = prices.get(p["symbol"], p["entry_price"])
+            if px is None or px != px:  # missing / NaN -> use what it paid
+                px = p["entry_price"]
+            v += p["qty"] * px
+        return v
 
     def to_dict(self):
         return asdict(self)
@@ -232,50 +253,57 @@ def news_allows_buy(genome: dict, news_z: float | None) -> bool:
     return news_z > thr if mode == "follow" else news_z < -thr
 
 
-def decide(bot: Bot, scores: dict[str, float], prices: dict[str, float], cfg: dict,
-           news_z: float | None = None, market_ok: bool | None = None):
-    """Return ('sell', symbol) / ('buy', symbol, dollars) / None for today.
+def _exit_reason(bot: Bot, pos: dict, scores, prices, cfg, stormy: bool):
+    g = bot.genome
+    p = prices.get(pos["symbol"])
+    if p is None or np.isnan(p):
+        return False
+    change = p / pos["entry_price"] - 1
+    stop = min(g["stop_loss"], cfg.get("max_stop_loss", 0.25))  # hard cap: no bot rides a loss past 25%
+    if change <= -stop or stormy:  # safety exits always work
+        return True
+    if pos["days"] < g.get("hold_min", 1):  # patience: fewer trades = fewer fees
+        return False
+    if g["strategy"] == "hold":  # patient: only a huge win ends it
+        return change >= g["take_profit"]
+    sc = scores.get(pos["symbol"], np.nan)
+    return change >= g["take_profit"] or pos["days"] >= g["hold_max"] or not (sc > 0)
 
-    market_ok = the "market weather": True when the S&P 500 is above its
-    200-day average (calm/rising), False when below (stormy)."""
+
+def decide(bot: Bot, scores, prices, cfg: dict, news_z: float | None = None, market_ok: bool | None = None):
+    """Today's actions for one bot: a list of ('sell', symbol) and ('buy', symbol, dollars).
+
+    The bot can hold up to `slots` things at once (its DNA decides, 1-5).
+    market_ok = the "market weather": True when the S&P 500 is above its 200-day average."""
     g = bot.genome
     stormy = g.get("weather") == "on" and market_ok is False
-    hold_min = g.get("hold_min", 1)
-    if bot.position:
-        pos = bot.position
-        p = prices.get(pos["symbol"])
-        if p is None or np.isnan(p):
-            return None
-        change = p / pos["entry_price"] - 1
-        stop = min(g["stop_loss"], cfg.get("max_stop_loss", 0.25))  # hard cap: no bot rides a loss past 25%
-        if change <= -stop or stormy:  # safety exits always work
-            return ("sell", pos["symbol"])
-        if pos["days"] < hold_min:  # patience: fewer trades = fewer fees
-            return None
-        if g["strategy"] == "hold":  # patient: only a huge win ends it
-            return ("sell", pos["symbol"]) if change >= g["take_profit"] else None
-        sc = scores.get(pos["symbol"], np.nan)
-        if (change >= g["take_profit"] or pos["days"] >= g["hold_max"] or not (sc > 0)):
-            return ("sell", pos["symbol"])
-        return None
-
+    actions = [("sell", p["symbol"]) for p in bot.positions if _exit_reason(bot, p, scores, prices, cfg, stormy)]
     if stormy or not news_allows_buy(g, news_z):
-        return None
-    best, best_score = None, 0.0
-    candidates = list(scores.keys()) if cfg.get("scan_all") else g["assets"]
-    if hasattr(scores, "best_of"):  # fast path used by the simulator
-        best = scores.best_of(candidates, prices)
+        return actions
+    slots = max(1, int(g.get("slots", 1)))
+    free = slots - (len(bot.positions) - len(actions))
+    if free <= 0:
+        return actions
+    held = {p["symbol"] for p in bot.positions}
+    candidates = [c for c in (list(scores.keys()) if cfg.get("scan_all") else g["assets"]) if c not in held]
+    if hasattr(scores, "top_of"):  # fast path used by the simulator
+        picks = scores.top_of(candidates, prices, free)
     else:
+        ranked = []
         for sym in candidates:
             sc = scores.get(sym, np.nan)
-            if sc is not None and not np.isnan(sc) and sc > best_score and not np.isnan(prices.get(sym, np.nan)):
-                best, best_score = sym, sc
-    if best is None:
-        return None
-    dollars = round(bot.cash * g["risk"], 2)
-    if dollars < cfg["min_order"]:
-        return None
-    return ("buy", best, dollars)
+            if sc is not None and not np.isnan(sc) and sc > 0 and not np.isnan(prices.get(sym, np.nan)):
+                ranked.append((sc, sym))
+        picks = [sym for _, sym in sorted(ranked, reverse=True)[:free]]
+    if not picks:
+        return actions
+    cents = lambda x: math.floor(x * 100) / 100  # round DOWN so it never spends more than it has
+    each = cents(bot.cash * g["risk"] / len(picks))
+    if each < cfg["min_order"]:  # not enough cash to split: put it into the best one
+        picks, each = picks[:1], cents(bot.cash * g["risk"])
+    if each < cfg["min_order"]:
+        return actions
+    return actions + [("buy", sym, each) for sym in picks]
 
 
 def apply_fill(bot: Bot, action, price: float, date: str, cfg: dict, qty: float | None = None):
@@ -290,12 +318,29 @@ def apply_fill(bot: Bot, action, price: float, date: str, cfg: dict, qty: float 
         if qty is None:
             qty = dollars * (1 - cost) / price
         bot.cash = round(bot.cash - dollars, 6)
-        bot.position = {"symbol": action[1], "qty": qty, "entry_price": price,
-                        "entry_date": date, "days": 0}
+        have = bot.holding(action[1])
+        if have:  # adding to something it already holds: average the price
+            total = have["qty"] + qty
+            have["entry_price"] = (have["qty"] * have["entry_price"] + qty * price) / total
+            have["qty"] = total
+        else:
+            bot.positions.append({"symbol": action[1], "qty": qty, "entry_price": price,
+                                  "entry_date": date, "days": 0})
     else:
-        q = bot.position["qty"]
+        have = bot.holding(action[1])
+        if not have:
+            return
+        q = have["qty"] if qty is None else min(qty, have["qty"])
         bot.cash = round(bot.cash + q * price * (1 - cost), 6)
-        bot.position = None
+        have["qty"] -= q
+        if have["qty"] <= 1e-9:
+            bot.positions.remove(have)
+
+
+def sell_everything(bot: Bot, prices, date, cfg, seller=None):
+    for p in list(bot.positions):
+        px = seller(bot, p["symbol"], p["qty"]) if seller else prices[p["symbol"]]
+        apply_fill(bot, ("sell", p["symbol"]), px, date, cfg)
 
 
 def check_death(bot: Bot, prices, date, cfg):
@@ -331,9 +376,8 @@ def monthly_cycle(bots: list[Bot], pool: float, prices: dict, date: str,
     if len(alive) >= 2:
         worst = alive[-1]
         left = worst.equity(prices)
-        if worst.position:  # liquidate
-            sym = worst.position["symbol"]
-            apply_fill(worst, ("sell", sym), seller(worst, sym, worst.position["qty"]), date, cfg)
+        if worst.positions:  # liquidate everything it holds
+            sell_everything(worst, prices, date, cfg, seller)
             left = worst.cash
         pool += left
         worst.cash = 0.0
@@ -353,15 +397,14 @@ def monthly_cycle(bots: list[Bot], pool: float, prices: dict, date: str,
         kids = 0
         while (kids < max_kids and b.equity(prices) >= need_at and b.equity(prices) - start_money >= start_money
                and sum(x.alive for x in bots) < cap):
-            if b.cash < start_money and b.position:  # sell part of the position to free cash
-                sym = b.position["symbol"]
+            # free up cash by trimming its biggest holdings
+            for pos in sorted(b.positions, key=lambda p: -p["qty"] * prices.get(p["symbol"], p["entry_price"])):
+                if b.cash >= start_money:
+                    break
+                sym = pos["symbol"]
                 need = (start_money - b.cash) / (1 - cost)
-                sell_qty = min(b.position["qty"], need / prices[sym])
-                fill_px = seller(b, sym, sell_qty)
-                b.position["qty"] -= sell_qty
-                b.cash += sell_qty * fill_px * (1 - cost)
-                if b.position["qty"] <= 1e-9:
-                    b.position = None
+                sell_qty = min(pos["qty"], need / prices[sym])
+                apply_fill(b, ("sell", sym), seller(b, sym, sell_qty), date, cfg, qty=sell_qty)
             if b.cash < start_money - 1e-6:
                 break
             b.cash -= start_money

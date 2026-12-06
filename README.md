@@ -19,7 +19,7 @@ Each bot has DNA that says:
 
 - **News mood (optional gene):** ignore the news, only buy when business news is more upbeat than usual ("follow"), or only buy when it's gloomier than usual ("contrarian", buying the fear)
 
-A bot holds one thing at a time, or cash.
+A bot can hold **several things at once**. Its `slots` gene (1–5) decides how many, and it splits its cash between them. Spreading out means smaller swings. Evolution decides how many slots pay off.
 
 **Their toolbox (and its limits):** bots can buy anything in the `universe` list: big US stocks, sector funds, gold, silver, bonds, international and emerging markets, crypto, and "inverse" funds (SH, PSQ) that rise when the market falls. Once real money is on (and the trust test has passed), `live_universe: "big"` opens up the big market: every S&P 500 and Nasdaq-100 company plus those funds and crypto, about 650 choices, and bots may hunt across all of it. They can **never** borrow, use margin or leverage, short-sell or trade options, because those can lose more than the bot's $20.
 

@@ -194,8 +194,9 @@ const money = v => '$' + (+v).toFixed(2);
 let view = DATA && DATA.live && DATA.live.bots && DATA.live.bots.length ? 'live' : 'sim';
 const S = () => (view === 'train' ? (DATA && DATA.train && DATA.train.world) : (DATA && DATA[view])) || {bots: [], events: []};
 
-function equity(b, st){ let v = b.cash; const p = b.position;
-  if (p) v += p.qty * ((st.last_prices || {})[p.symbol] ?? p.entry_price); return v; }
+function holdings(b){ return b.positions || (b.position ? [b.position] : []); }
+function equity(b, st){ let v = b.cash;
+  for (const p of holdings(b)) v += p.qty * ((st.last_prices || {})[p.symbol] ?? p.entry_price); return v; }
 function monthPct(b, st){ return equity(b, st) / Math.max(b.month_start || 20, 0.01) - 1; }
 
 function robot(color, mood, size){ // mood: 1 up, -1 down, 0 flat
@@ -425,7 +426,7 @@ function chart(svg, hist){
 let lastFocus = null;
 function openBot(id){
   const st = S(), b = (st.bots||[]).find(x => x.id === id); if (!b) return;
-  const v = equity(b,st), d = v-20, g = b.genome, pos = b.position, mp = monthPct(b,st);
+  const v = equity(b,st), d = v-20, g = b.genome, hs = holdings(b), mp = monthPct(b,st);
   const kids = st.bots.filter(k => k.parent === id);
   const mine = (st.events||[]).filter(e => e.includes(id)).slice(-12).reverse();
   const c = COLORS[g.strategy] || '#888';
@@ -437,7 +438,7 @@ function openBot(id){
     <div class="${d>=0?'up':'down'}" style="font-weight:700">${d>=0?'+':''}${d.toFixed(2)} since it started with $20 · this month ${(mp*100>=0?'+':'')}${(mp*100).toFixed(1)}%</div>
     <div class="chart"><svg id="pChart"></svg></div>
     <dl>
-      <dt>Holding</dt><dd>${pos ? `${esc(pos.symbol)} for ${esc(pos.days)} day${pos.days==1?'':'s'}` : 'Cash (resting)'}</dd>
+      <dt>Holding</dt><dd>${hs.length ? hs.map(p => `${esc(p.symbol)} (${esc(p.days)}d)`).join(', ') : 'Cash (resting)'} · ${hs.length}/${esc(g.slots || 1)} slots</dd>
       <dt>Cash</dt><dd>${money(b.cash)}</dd>
       <dt>How it trades</dt><dd>${esc(PLAIN[g.strategy]||g.strategy)}</dd>
       <dt>News</dt><dd>${esc(NEWS[g.news_mode||'off'])}</dd>

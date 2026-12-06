@@ -169,30 +169,32 @@ def main():
     for b in bots:
         if not b.alive:
             continue
-        if b.position:
-            b.position["days"] += 1
+        for pos in b.positions:
+            pos["days"] += 1
         scores = {k: float(v) for k, v in score_frame(hist, b.genome).iloc[-1].items()}
-        act = decide(b, scores, latest, cfg, news_z, market_ok)
-        if act and broker.can_trade(act[1]):
+        for act in decide(b, scores, latest, cfg, news_z, market_ok):
+            if not broker.can_trade(act[1]):
+                continue
             try:
                 if act[0] == "buy":
                     price, qty = broker.buy(act[1], act[2])
                     apply_fill(b, act, price, today, cfg, qty=qty)
                     log(f"{b.id} bought ${act[2]:.2f} of {act[1]} at {price:,.2f}")
                 else:
-                    before = b.cash
-                    price = broker.sell(act[1], b.position["qty"])
-                    entry = b.position["entry_price"]
+                    pos = b.holding(act[1])
+                    price = broker.sell(act[1], pos["qty"])
+                    entry = pos["entry_price"]
                     apply_fill(b, act, price, today, cfg)
-                    log(f"{b.id} sold {act[1]} at {price:,.2f} ({(price / entry - 1):+.1%}), now ${b.cash:.2f}")
+                    log(f"{b.id} sold {act[1]} at {price:,.2f} ({(price / entry - 1):+.1%}), now ${b.cash:.2f} cash")
             except Exception as e:  # one bad order should not stop the others
                 log(f"{b.id} order for {act[1]} failed: {e}")
         if check_death(b, latest, today, cfg):
-            if b.position and broker.can_trade(b.position["symbol"]):
-                try:
-                    apply_fill(b, ("sell", b.position["symbol"]), broker.sell(b.position["symbol"], b.position["qty"]), today, cfg)
-                except Exception:
-                    pass
+            for pos in list(b.positions):
+                if broker.can_trade(pos["symbol"]):
+                    try:
+                        apply_fill(b, ("sell", pos["symbol"]), broker.sell(pos["symbol"], pos["qty"]), today, cfg)
+                    except Exception:
+                        pass
             state["pool"] = state.get("pool", 0) + max(0.0, b.cash)
             b.cash = 0.0
             log(f"{b.id} ran out of money and died")
@@ -201,7 +203,7 @@ def main():
 
     month = today[:7]
     if state.get("last_month") and state["last_month"] != month:
-        held = {b.position["symbol"] for b in bots if b.alive and b.position}
+        held = {p["symbol"] for b in bots if b.alive for p in b.positions}
         if all(broker.can_trade(s) for s in held):
             pool, ev = monthly_cycle(bots, state.get("pool", 0.0), latest, today, random.Random(),
                                      cfg, cfg["universe"], seller=lambda bot, sym, qty: broker.sell(sym, qty))
