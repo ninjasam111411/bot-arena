@@ -22,7 +22,7 @@ def download_prices(cfg: dict, save: bool = True) -> pd.DataFrame:
                      progress=False, threads=True)["Close"]
     df = df.reindex(columns=cfg["universe"])  # tickers that failed to download stay empty
     df = df.dropna(axis=1, how="all")
-    df = df[df.index.dayofweek < 5]          # weekdays only (stocks + crypto line up)
+    df = df[df.index.day_of_week < 5]          # weekdays only (stocks + crypto line up)
     df = df.ffill(limit=3)
     if save:
         DATA.parent.mkdir(exist_ok=True)

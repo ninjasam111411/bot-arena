@@ -33,7 +33,7 @@ def load_ohlcv(tickers, start):
     for t in tickers:
         try:
             df = raw[t][["Open", "High", "Low", "Close", "Volume"]].dropna()
-            df = df[df.index.dayofweek < 5]
+            df = df[df.index.day_of_week < 5]
             df.columns = ["open", "high", "low", "close", "volume"]
             if len(df) > 60:
                 out[t] = df
@@ -155,7 +155,7 @@ def main():
     any_df = next(iter(data.values()))
     if args.backfill:
         idx = any_df.index[any_df.index >= args.since]
-        dates = list(idx[idx.dayofweek == 4])  # every Friday
+        dates = list(idx[idx.day_of_week == 4])  # every Friday
     else:
         dates = [any_df.index[-1]]
     print(f"Forecasting {len(dates)} date(s) with {[m.name for m in models]}")

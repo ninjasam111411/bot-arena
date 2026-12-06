@@ -67,7 +67,7 @@ def main():
     import yfinance as yf
     hist = yf.download(cfg["universe"], period="400d", auto_adjust=True, progress=False)["Close"]
     hist = hist.reindex(columns=cfg["universe"]).dropna(axis=1, how="all")
-    hist = hist[hist.index.dayofweek < 5].ffill(limit=3)
+    hist = hist[hist.index.day_of_week < 5].ffill(limit=3)
     latest = {k: float(v) for k, v in hist.iloc[-1].items() if not np.isnan(v)}
     market_ok = bool(market_weather(hist)[-1])
     nz = news_signal(hist.index).iloc[-1]

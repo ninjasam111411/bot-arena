@@ -110,7 +110,7 @@ def pick_broker(mode, prices, log):
 # -------------------------------------------------------------------- run ---
 
 def is_weekend() -> bool:
-    return pd.Timestamp.now(tz="America/New_York").dayofweek >= 5
+    return pd.Timestamp.now(tz="America/New_York").day_of_week >= 5
 
 
 def fetch_prices(universe):
@@ -120,8 +120,8 @@ def fetch_prices(universe):
     full = yf.download(universe, period="400d", auto_adjust=True, progress=False)["Close"]
     full = full.reindex(columns=universe).dropna(axis=1, how="all")
     universe = list(full.columns)
-    df = full[full.index.dayofweek < 5].ffill(limit=3)
-    if is_weekend() and len(full) and full.index[-1].dayofweek >= 5:
+    df = full[full.index.day_of_week < 5].ffill(limit=3)
+    if is_weekend() and len(full) and full.index[-1].day_of_week >= 5:
         row = df.iloc[-1].copy()
         for c in universe:
             if c.endswith("-USD") and not np.isnan(full[c].iloc[-1]):
