@@ -21,6 +21,8 @@ Each bot has DNA that says:
 
 A bot holds one thing at a time, or cash.
 
+**Their toolbox (and its limits):** bots can buy anything in the `universe` list: big US stocks, sector funds, gold, silver, bonds, international and emerging markets, crypto, and "inverse" funds (SH, PSQ) that rise when the market falls. They can **never** borrow, use margin or leverage, short-sell or trade options, because those can lose more than the bot's $20.
+
 ## How training works (made hard on purpose)
 
 1. **Learn (2016–2021):** each bot is tested on many random 6-month stretches, including the 2018 drop and the 2020 crash. It scores well only if it makes money in **most** stretches, not one lucky one.
