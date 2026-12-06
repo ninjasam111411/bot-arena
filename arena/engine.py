@@ -101,7 +101,7 @@ def mutate(genome: dict, rng: random.Random, universe: list[str], strength: floa
 
 def crossover(a: dict, b: dict, rng: random.Random) -> dict:
     """Child gets each setting from one parent or the other."""
-    keys = (set(a) | set(b)) - {"assets"}  # older bots may lack newer genes
+    keys = (set(a) | set(b)) - {"assets", "protected"}  # older bots may lack newer genes
     child = {}
     for k in keys:
         src = a if (rng.random() < 0.5 and k in a) or k not in b else b

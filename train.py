@@ -88,9 +88,13 @@ def main():
             today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
             fresh = [Bot(id=new_id(rng), genome=g, cash=cfg["starting_money_per_bot"], born=today)
                      for g in top[: cfg["starting_bots"]]]
+            keep = []
+            if arena_file.exists():  # bots marked "protected" keep their desks
+                keep = [b for b in json.loads(arena_file.read_text())["bots"]
+                        if b.get("alive") and b["genome"].get("protected")]
             state = {"mode": cfg["mode"], "started": today, "updated": today, "pool": 0.0,
-                     "money_in": money_in, "last_month": None, "last_run": None,
-                     "bots": [b.to_dict() for b in fresh],
+                     "money_in": money_in + 20.0 * len(keep), "last_month": None, "last_run": None,
+                     "bots": [b.to_dict() for b in fresh] + keep,
                      "events": [f"{today}: released {', '.join(b.id for b in fresh)} with ${cfg['starting_money_per_bot']:.0f} each"],
                      "last_prices": {}}
             arena_file.write_text(json.dumps(state, indent=1))

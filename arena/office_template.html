@@ -391,7 +391,7 @@ function render(){
      <span><b>${esc(b.id.replace('bot-',''))}</b><br><span class="sub">${esc(b.death_reason||'')}</span></span></button>`).join('')
     : '<span class="sub">Nobody has left yet.</span>';
   document.getElementById('log').innerHTML = (st.events||[]).slice(-50).reverse().map(e => `<li>${esc(e)}</li>`).join('') || '<li class="sub">Quiet so far.</li>';
-  document.getElementById('note').textContent = view === 'sim' ? 'Practice run: the released bots replayed on real prices they never trained on, with pretend money.' : '';
+  document.getElementById('note').textContent = view === 'sim' ? 'Practice run: the released bots replayed on real prices they never trained on, with pretend money. With the big market this is likely too rosy, because today\'s S&P 500 and Nasdaq-100 lists include companies that only joined after big gains. Live pretend trading is the honest test.' : '';
   document.getElementById('legend').innerHTML = Object.entries(COLORS).map(([k,c]) => `<span><i style="background:${c}"></i>${esc(PLAIN[k])}</span>`).join('');
   document.getElementById('btnLive').setAttribute('aria-pressed', view==='live');
   document.getElementById('btnSim').setAttribute('aria-pressed', view==='sim');

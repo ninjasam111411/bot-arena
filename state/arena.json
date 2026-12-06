@@ -154,7 +154,8 @@
     "news_threshold": 0.5,
     "reproduce_at": 40.0,
     "weather": "off",
-    "hold_min": 10
+    "hold_min": 10,
+    "protected": true
    },
    "cash": 20.0,
    "born": "2026-12-05",

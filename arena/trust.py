@@ -65,8 +65,10 @@ def evaluate(live: dict | None, spy_prices=None) -> dict:
 
     test_total, bench = val.get("final_total"), val.get("spy_benchmark")
     ok1 = test_total is not None and bench is not None and test_total >= bench
+    cfg = json.loads((ROOT / "config.json").read_text())
+    rosy = " (likely too rosy: the big market uses TODAY's index lists, which include companies that joined only after big gains)" if cfg.get("market") == "big" else ""
     checks.append({"name": "Practice run beats just holding the S&P 500",
-                   "ok": bool(ok1), "detail": f"${test_total or 0:.2f} vs ${bench or 0:.2f} from $60"})
+                   "ok": bool(ok1), "detail": f"${test_total or 0:.2f} vs ${bench or 0:.2f} from $60{rosy}"})
 
     drop = _max_drop(_total_series(sim)) if sim else None
     ok2 = drop is not None and drop <= MAX_DROP
@@ -89,7 +91,7 @@ def evaluate(live: dict | None, spy_prices=None) -> dict:
                       f"{spy_ratio - 1:+.1%}")
         except Exception:
             pass
-    checks.append({"name": f"{MIN_PAPER_DAYS}+ days of pretend trading, beating the S&P 500",
+    checks.append({"name": f"{MIN_PAPER_DAYS}+ days of pretend trading, beating the S&P 500 (the most honest test: no hindsight)",
                    "ok": bool(ok3), "detail": detail})
     return {"passed": all(c["ok"] for c in checks), "checks": checks}
 
