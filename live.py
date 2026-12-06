@@ -39,7 +39,7 @@ class DryRun:
         self.prices = prices
 
     def can_trade(self, sym):
-        return True
+        return is_crypto(sym) or not is_weekend()  # stock market is closed on weekends
 
     def buy(self, sym, dollars):
         p = self.prices[sym]
@@ -109,11 +109,22 @@ def pick_broker(mode, prices, log):
 
 # -------------------------------------------------------------------- run ---
 
+def is_weekend() -> bool:
+    return pd.Timestamp.now(tz="America/New_York").dayofweek >= 5
+
+
 def fetch_prices(universe):
+    """Weekday history (what the bots trained on). On weekends, today's crypto
+    prices are added as an extra row; stock prices stay at Friday's close."""
     import yfinance as yf
-    df = yf.download(universe, period="400d", auto_adjust=True, progress=False)["Close"]
-    df = df[universe]
-    df = df[df.index.dayofweek < 5].ffill(limit=3)
+    full = yf.download(universe, period="400d", auto_adjust=True, progress=False)["Close"][universe]
+    df = full[full.index.dayofweek < 5].ffill(limit=3)
+    if is_weekend() and len(full) and full.index[-1].dayofweek >= 5:
+        row = df.iloc[-1].copy()
+        for c in universe:
+            if c.endswith("-USD") and not np.isnan(full[c].iloc[-1]):
+                row[c] = full[c].iloc[-1]
+        df.loc[full.index[-1]] = row
     return df
 
 
@@ -210,7 +221,11 @@ def main():
     try:
         from arena import notify
         title, body = notify.daily_summary(state, events, latest, tr_now)
-        notify.send(title, body, tags="chart_with_upwards_trend")
+        happened = any(k in e for e in events for k in ("bought", "sold", "born", "built", "deleted", "died"))
+        if not is_weekend():
+            notify.send(title, body, tags="chart_with_upwards_trend")
+        elif happened:  # weekends: only message when something actually happened
+            notify.send("Weekend crypto: " + title, body, tags="coin")
     except Exception as e:
         print(f"notification skipped: {e}")
     tp = ROOT / "state" / "training.json"

@@ -57,7 +57,7 @@ The workflow **0 - Collect news mood** uses the New York Times' official Article
    - Generate API keys.
    - In the repo: Settings → Secrets and variables → Actions → add `ALPACA_API_KEY` and `ALPACA_SECRET_KEY`.
    - Without keys, the arena runs in **dryrun** mode: pretend trades at real prices.
-6. **Daily runs** happen automatically on weekdays at about 3:07pm ET (message around 3:10pm). You can also run **2 - Daily trading run** by hand.
+6. **Daily runs** happen automatically every day (weekends: crypto only, since the stock market is closed; weekend messages only when something happens) on weekdays at about 3:07pm ET (message around 3:10pm). You can also run **2 - Daily trading run** by hand.
 7. **Leaderboard:** Settings → Pages → deploy from branch `main`, folder `/docs`. Your arena page goes live at `https://<you>.github.io/<repo>/`.
 
 ## Phone notifications (ntfy)

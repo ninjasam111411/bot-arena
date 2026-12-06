@@ -2,7 +2,7 @@ name: 2 - Daily trading run
 
 on:
   schedule:
-    - cron: "7 20 * * 1-5"    # weekdays 20:07 UTC = 3:07pm ET in winter, so your message lands about 3:10pm (4:07pm ET after clocks change in March: switch to "7 19 * * 1-5" then)
+    - cron: "7 20 * * *"    # every day 20:07 UTC = 3:07pm ET in winter (message ~3:10pm). Weekends: crypto only, message only if something happened. After clocks change in March use "7 19 * * *"
   workflow_dispatch:
 
 permissions:
