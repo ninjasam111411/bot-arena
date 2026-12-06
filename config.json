@@ -64,7 +64,6 @@
   "_limits_help": "Bots can only build kids with money they earned, so there's no real cap. max_bots is just a safety net so the daily GitHub run doesn't time out.",
   "careful_evolution": true,
   "_careful_help": "true = in the arena (where money is real), new bots only fine-tune the best bot's numbers. Wild experiments happen in training simulations instead.",
-  "ntfy_topic": "bot-arena-ywt1zn6oqij8",
   "site_url": "https://bot-arena-b8b.pages.dev",
   "_universe_help": "What the bots may trade. SH and PSQ go UP when the S&P 500 / Nasdaq go down, so bots can profit from falling markets without borrowing (they can never lose more than they put in).",
   "market": "big",

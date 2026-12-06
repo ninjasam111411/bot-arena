@@ -22,6 +22,8 @@ concurrency:
 jobs:
   train:
     runs-on: ubuntu-latest
+    env:
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
     timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4

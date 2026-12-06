@@ -20,6 +20,8 @@ concurrency:
 jobs:
   forecast:
     runs-on: ubuntu-latest
+    env:
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4

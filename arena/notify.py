@@ -8,8 +8,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def send(title: str, body: str, tags: str = "robot", priority: str = "default") -> bool:
+    import os
     cfg = json.loads((ROOT / "config.json").read_text())
-    topic = cfg.get("ntfy_topic")
+    topic = os.environ.get("NTFY_TOPIC") or cfg.get("ntfy_topic")  # kept as a GitHub secret so it stays private
     if not topic:
         return False
     try:
