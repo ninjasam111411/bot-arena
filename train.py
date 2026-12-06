@@ -68,6 +68,9 @@ def main():
                  "last_prices": {k: float(v) for k, v in last.items()}}
     sim_state["started"] = cfg["validate_start"]
     (ROOT / "state" / "simulation.json").write_text(json.dumps(sim_state))
+    from arena import trust
+    live_state = json.loads((ROOT / "state" / "arena.json").read_text()) if (ROOT / "state" / "arena.json").exists() else None
+    trust.save(trust.evaluate(live_state, prices["SPY"]))
     report.build(sim_state, training, ROOT / "docs" / "simulation.html")
 
     arena_file = ROOT / "state" / "arena.json"

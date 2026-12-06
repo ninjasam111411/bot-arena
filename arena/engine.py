@@ -39,10 +39,31 @@ def random_genome(rng: random.Random, universe: list[str]) -> dict:
         "news_threshold": round(rng.uniform(0.0, 1.5), 3),
         # how much money before this bot spends $20 building a child bot
         "reproduce_at": round(rng.uniform(40, 120), 2),
+        # market weather: "on" = sit in cash while the S&P 500 is below its 200-day average
+        "weather": rng.choice(["off", "on"]),
+        # never sell before this many days (except the safety stop) - cuts fees
+        "hold_min": rng.randint(1, 20),
     }
 
 
-def mutate(genome: dict, rng: random.Random, universe: list[str], strength: float = 0.25) -> dict:
+def index_holders() -> list[dict]:
+    """Starter bots that simply hold a broad index (the thing most bots fail to beat).
+    Seeding them means evolution only moves away from 'just hold the market' if
+    something really does better."""
+    base = {"strategy": "hold", "lookback": 60, "lookback2": 100, "entry": 0.0, "stop_loss": 0.6,
+            "take_profit": 5.0, "risk": 1.0, "hold_max": 60, "news_mode": "off", "news_threshold": 0.5,
+            "reproduce_at": 60.0, "hold_min": 20}
+    out = []
+    for assets in (["SPY"], ["QQQ"], ["SPY", "QQQ"], ["SPY", "QQQ", "DIA", "GLD"]):
+        for weather in ("off", "on"):
+            out.append(dict(base, assets=assets, weather=weather, lookback=120))
+    return out
+
+
+def mutate(genome: dict, rng: random.Random, universe: list[str], strength: float = 0.25,
+           structural: bool = True) -> dict:
+    """structural=False keeps the strategy and asset list (only fine-tunes numbers):
+    used with real money, where big random experiments cost real dollars."""
     g = copy.deepcopy(genome)
 
     def nudge_int(v, lo, hi):
@@ -51,7 +72,7 @@ def mutate(genome: dict, rng: random.Random, universe: list[str], strength: floa
     def nudge(v, lo, hi):
         return round(min(hi, max(lo, v * (1 + rng.gauss(0, strength)) + rng.gauss(0, 0.005))), 4)
 
-    if rng.random() < 0.1:
+    if structural and rng.random() < 0.1:
         g["strategy"] = rng.choice(STRATEGIES)
     g["lookback"] = nudge_int(g["lookback"], 3, 120)
     g["lookback2"] = nudge_int(g["lookback2"], 20, 200)
@@ -60,12 +81,15 @@ def mutate(genome: dict, rng: random.Random, universe: list[str], strength: floa
     g["take_profit"] = nudge(g["take_profit"], 0.03, 5.0)
     g["risk"] = nudge(g["risk"], 0.2, 1.0)
     g["hold_max"] = nudge_int(g["hold_max"], 1, 90)
-    if rng.random() < 0.1:
+    if structural and rng.random() < 0.1:
         g["news_mode"] = rng.choice(["off", "follow", "contrarian"])
     g["news_threshold"] = nudge(g.get("news_threshold", 0.5), 0.0, 2.5)
     g.setdefault("news_mode", "off")
     g["reproduce_at"] = nudge(g.get("reproduce_at", 40.0), 40.0, 300.0)
-    if rng.random() < 0.3:  # add or drop one asset it is allowed to trade
+    if (structural and rng.random() < 0.1) or "weather" not in g:
+        g["weather"] = rng.choice(["off", "on"])
+    g["hold_min"] = nudge_int(g.get("hold_min", 1), 1, 40)
+    if structural and rng.random() < 0.3:  # add or drop one asset it is allowed to trade
         assets = set(g["assets"])
         if rng.random() < 0.5 and len(assets) > 2:
             assets.discard(rng.choice(sorted(assets)))
@@ -168,26 +192,32 @@ def news_allows_buy(genome: dict, news_z: float | None) -> bool:
 
 
 def decide(bot: Bot, scores: dict[str, float], prices: dict[str, float], cfg: dict,
-           news_z: float | None = None):
-    """Return ('sell', symbol) / ('buy', symbol, dollars) / None for today."""
+           news_z: float | None = None, market_ok: bool | None = None):
+    """Return ('sell', symbol) / ('buy', symbol, dollars) / None for today.
+
+    market_ok = the "market weather": True when the S&P 500 is above its
+    200-day average (calm/rising), False when below (stormy)."""
     g = bot.genome
+    stormy = g.get("weather") == "on" and market_ok is False
+    hold_min = g.get("hold_min", 1)
     if bot.position:
         pos = bot.position
         p = prices.get(pos["symbol"])
         if p is None or np.isnan(p):
             return None
         change = p / pos["entry_price"] - 1
-        if g["strategy"] == "hold":  # patient: only the safety stop or a huge win ends it
-            if change <= -g["stop_loss"] or change >= g["take_profit"]:
-                return ("sell", pos["symbol"])
+        if change <= -g["stop_loss"] or stormy:  # safety exits always work
+            return ("sell", pos["symbol"])
+        if pos["days"] < hold_min:  # patience: fewer trades = fewer fees
             return None
+        if g["strategy"] == "hold":  # patient: only a huge win ends it
+            return ("sell", pos["symbol"]) if change >= g["take_profit"] else None
         sc = scores.get(pos["symbol"], np.nan)
-        if (change <= -g["stop_loss"] or change >= g["take_profit"]
-                or pos["days"] >= g["hold_max"] or not (sc > 0)):
+        if (change >= g["take_profit"] or pos["days"] >= g["hold_max"] or not (sc > 0)):
             return ("sell", pos["symbol"])
         return None
 
-    if not news_allows_buy(g, news_z):
+    if stormy or not news_allows_buy(g, news_z):
         return None
     best, best_score = None, 0.0
     for sym in g["assets"]:
@@ -291,7 +321,10 @@ def monthly_cycle(bots: list[Bot], pool: float, prices: dict, date: str,
             b.cash -= start_money
             b.donated += start_money
             ret = b.equity(prices) / max(b.month_start, 0.01) - 1
-            child = Bot(id=new_id(rng), genome=mutate(b.genome, rng, universe, smart_strength(ret)),
+            careful = cfg.get("careful_evolution", True)
+            child = Bot(id=new_id(rng), genome=mutate(b.genome, rng, universe,
+                                                      min(smart_strength(ret), 0.1) if careful else smart_strength(ret),
+                                                      structural=not careful),
                         cash=start_money, born=date, parent=b.id, generation=b.generation + 1)
             bots.append(child)
             kids += 1
@@ -304,14 +337,20 @@ def monthly_cycle(bots: list[Bot], pool: float, prices: dict, date: str,
     while pool >= start - 1e-9:
         second = alive[1] if len(alive) > 1 else None
         if n == 0:
-            parent, g = best, mutate(best.genome, rng, universe, strength)
+            careful = cfg.get("careful_evolution", True)
+            parent, g = best, mutate(best.genome, rng, universe, min(strength, 0.1) if careful else strength,
+                                     structural=not careful)
             label = f"clone of {best.id}, {'tiny' if strength < 0.1 else 'small' if strength < 0.2 else 'big'} tweaks"
         elif n % 2 == 1 and second:
             parent = best
-            g = mutate(crossover(best.genome, second.genome, rng), rng, universe, 0.1)
+            g = mutate(crossover(best.genome, second.genome, rng), rng, universe, 0.1,
+                       structural=not cfg.get("careful_evolution", True))
             label = f"mix of {best.id} + {second.id}"
-        else:
+        elif not cfg.get("careful_evolution", True):
             parent, g, label = None, random_genome(rng, universe), "new explorer"
+        else:  # careful mode: no random experiments with real money - another copy of the best
+            parent, g = best, mutate(best.genome, rng, universe, 0.08, structural=False)
+            label = f"clone of {best.id}, tiny tweaks"
         child = Bot(id=new_id(rng), genome=g, cash=start, born=date,
                     parent=parent.id if parent else None,
                     generation=(parent.generation + 1) if parent else 0)

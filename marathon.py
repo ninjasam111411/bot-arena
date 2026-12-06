@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 
 from arena import report
-from arena.engine import Bot, crossover, mutate, new_id, random_genome
+from arena.engine import Bot, crossover, index_holders, mutate, new_id, random_genome
 from arena.news import news_signal
 from arena.sim import (ScoreCache, download_prices, load_prices, record_world, select_from,
                        survival_scores, validate)
@@ -124,7 +124,11 @@ def main():
     ck["total_hours"] = args.total_hours
     rng = random.Random()
     nrng = np.random.default_rng()
-    pop = ck["population"] or [random_genome(rng, cfg["universe"]) for _ in range(cfg["training"]["population"])]
+    pop = ck["population"] or (index_holders() + [random_genome(rng, cfg["universe"])
+                                                  for _ in range(cfg["training"]["population"] - len(index_holders()))])
+    if ck["population"] and not ck.get("seeded_index"):  # add index holders to a running marathon once
+        pop = pop[: len(pop) - len(index_holders())] + index_holders()
+        ck["seeded_index"] = True
     # seed with the current live bots so the marathon starts from the best we have
     arena_file = ROOT / "state" / "arena.json"
     if not ck["population"] and arena_file.exists():
@@ -222,6 +226,12 @@ def main():
                                        "born": len(bots) - cfg["starting_bots"], "died": sum(not b.alive for b in bots),
                                        "events": events[-200:]}}
             tp.write_text(json.dumps(training, indent=1))
+            sim_state = {"mode": "practice", "updated": now(), "started": cfg["validate_start"], "pool": pool,
+                         "money_in": money_in, "bots": [b.to_dict() for b in bots], "events": events,
+                         "last_prices": {k: float(v) for k, v in last.items()}}
+            (ROOT / "state" / "simulation.json").write_text(json.dumps(sim_state))
+            from arena import trust
+            trust.save(trust.evaluate(state, prices["SPY"]))
             report.build(state, training)
             ck["released"] = True
             print("Better than the current bots -> released.")

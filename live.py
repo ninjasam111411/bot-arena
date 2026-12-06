@@ -135,10 +135,19 @@ def main():
         collect(str(hist.index[-90].date()), max_calls=15, newest_first=True)
     except Exception as e:
         print(f"News update skipped: {e}")
+    from arena.sim import market_weather
+    market_ok = bool(market_weather(hist)[-1])
+    print(f"Market weather: {'calm (S&P 500 above its 200-day average)' if market_ok else 'stormy (S&P 500 below its 200-day average)'}")
     nz = news_signal(hist.index).iloc[-1]
     news_z = None if pd.isna(nz) else float(nz)
     latest = {k: float(v) for k, v in hist.iloc[-1].items() if not np.isnan(v)}
-    broker = pick_broker(cfg.get("mode", "dryrun"), latest, log)
+    from arena import trust
+    tr = trust.evaluate(state, hist["SPY"] if "SPY" in hist else None)
+    mode = cfg.get("mode", "dryrun")
+    if mode == "alpaca_live" and not tr["passed"] and not cfg.get("override_trust_test"):
+        log("Trust test not passed yet - REAL money stays off, bots pretend-trade instead")
+        mode = "dryrun"
+    broker = pick_broker(mode, latest, log)
     state["mode"] = broker.name
     bots = [Bot.from_dict(b) for b in state["bots"]]
 
@@ -148,7 +157,7 @@ def main():
         if b.position:
             b.position["days"] += 1
         scores = {k: float(v) for k, v in score_frame(hist, b.genome).iloc[-1].items()}
-        act = decide(b, scores, latest, cfg, news_z)
+        act = decide(b, scores, latest, cfg, news_z, market_ok)
         if act and broker.can_trade(act[1]):
             try:
                 if act[0] == "buy":
@@ -196,6 +205,7 @@ def main():
     state["last_run"] = today
     state["updated"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     STATE.write_text(json.dumps(state, indent=1))
+    trust.save(trust.evaluate(state, hist["SPY"] if "SPY" in hist else None))
     tp = ROOT / "state" / "training.json"
     report.build(state, json.loads(tp.read_text()) if tp.exists() else None)
     alive = [b for b in bots if b.alive]

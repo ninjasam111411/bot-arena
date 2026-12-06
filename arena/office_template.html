@@ -141,6 +141,15 @@ button{font:inherit;color:inherit}
 .log li:last-child{border:0}
 .note{font-size:13px;color:var(--mut);margin-top:8px}
 </style>
+<style>
+.trust{margin:16px max(4vw,16px) 0;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.trust h2{font-size:20px}.trust ul{list-style:none;padding:0;margin:10px 0 0}
+.trust li{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line)}
+.trust li:first-child{border-top:0}.tick{font:700 18px Fredoka,sans-serif;width:24px;flex:none;text-align:center}
+.trust .ok .tick{color:var(--up)}.trust .no .tick{color:var(--down)}
+</style>
+<section class="trust" id="trust" hidden></section>
+
 <section class="band">
   <h2>Former staff</h2>
   <div class="staff" id="staff"></div>
@@ -355,6 +364,7 @@ document.querySelectorAll('.speed button').forEach(b => b.onclick = () => {
 
 function render(){
   stopReplay();
+  document.getElementById('trust').hidden = true;
   if (view === 'train') return renderTrain();
   document.body.classList.remove('istrain');
   const st = S(), bots = st.bots || [];
@@ -386,6 +396,11 @@ function render(){
   document.getElementById('btnLive').setAttribute('aria-pressed', view==='live');
   document.getElementById('btnSim').setAttribute('aria-pressed', view==='sim');
   document.getElementById('btnTrain').setAttribute('aria-pressed', 'false');
+  const tb = document.getElementById('trust'), T = DATA && DATA.trust;
+  tb.hidden = !(view === 'live' && T);
+  if (view === 'live' && T) tb.innerHTML = `<h2>Trust test: ${T.passed ? '<span class="up">passed</span>' : '<span class="down">not passed yet</span>'}</h2>
+    <div class="sub">Real money stays switched off until every check passes.</div>
+    <ul>${T.checks.map(c => `<li class="${c.ok?'ok':'no'}"><span class="tick">${c.ok?'✓':'✗'}</span><span><b>${esc(c.name)}</b><br><span class="sub">${esc(c.detail)}</span></span></li>`).join('')}</ul>`;
   const rep = DATA && DATA.replays && DATA.replays[view];
   if (view === 'sim' && rep) startReplay(rep, {autoplay: true, label: 'Practice run ·'});
   else if (view === 'live' && rep){ startReplay(rep, {autoplay: false, start: rep.dates.length - 1, label: 'Live ·'});

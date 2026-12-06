@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .engine import (STRATEGIES, Bot, apply_fill, check_death, crossover, decide, monthly_cycle, mutate,
+from .engine import (STRATEGIES, Bot, apply_fill, index_holders, check_death, crossover, decide, monthly_cycle, mutate,
                      new_id, random_genome, score_frame)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -35,10 +35,20 @@ def load_prices() -> pd.DataFrame:
 
 # --------------------------------------------------------------- backtest ---
 
+def market_weather(prices: pd.DataFrame) -> np.ndarray:
+    """True on days the S&P 500 (SPY) is above its 200-day average."""
+    if "SPY" not in prices:
+        return np.ones(len(prices), dtype=bool)
+    spy = prices["SPY"]
+    ma = spy.rolling(200, min_periods=120).mean()
+    return ((spy > ma) | ma.isna()).to_numpy()
+
+
 class ScoreCache:
     def __init__(self, prices: pd.DataFrame):
         self.prices = prices
         self.cache: dict = {}
+        self.weather = market_weather(prices)
 
     def get(self, g: dict) -> np.ndarray:
         key = (g["strategy"], g["lookback"], g["lookback2"], g["entry"])
@@ -67,7 +77,7 @@ def run_bots(bots: list[Bot], prices: pd.DataFrame, cache: ScoreCache, cfg: dict
             if not b.alive:
                 continue
             sc = dict(zip(cols, cache.get(b.genome)[t]))
-            act = decide(b, sc, today, cfg, None if news is None else news[t])
+            act = decide(b, sc, today, cfg, None if news is None else news[t], bool(cache.weather[t]))
             if act and not np.isnan(fill.get(act[1], np.nan)):
                 apply_fill(b, act, fill[act[1]], d_next, cfg)
             if b.position:
@@ -133,7 +143,7 @@ def _run_group(genomes, prices, cache, cfg, s, e, news):
             if not b.alive:
                 continue
             sc = dict(zip(cols, cache.get(b.genome)[t]))
-            act = decide(b, sc, today, cfg, None if news is None else news[t])
+            act = decide(b, sc, today, cfg, None if news is None else news[t], bool(cache.weather[t]))
             if act and not np.isnan(fill.get(act[1], np.nan)):
                 apply_fill(b, act, fill[act[1]], "", cfg)
             if b.position:
@@ -150,8 +160,17 @@ def _run_group(genomes, prices, cache, cfg, s, e, news):
                 if b.alive:
                     b.month_start = b.equity(fill)
     last = dict(zip(cols, px[e - 1]))
-    return [months[i] + (0.25 * b.equity(last) / start_money if b.alive else 0.0)
-            for i, b in enumerate(bots)]
+    # bonus for beating "just hold the S&P 500" over the same stretch, penalty for trailing it
+    spy_i = cols.index("SPY") if "SPY" in cols else None
+    spy_ratio = (px[e - 1, spy_i] / px[s, spy_i]) if spy_i is not None and px[s, spy_i] > 0 else 1.0
+    out = []
+    for i, b in enumerate(bots):
+        if b.alive:
+            ratio = b.equity(last) / start_money
+            out.append(months[i] + 0.25 * ratio + float(np.clip(4 * (ratio - spy_ratio), -2, 4)))
+        else:
+            out.append(months[i])
+    return out
 
 
 def survival_scores(genomes, prices, cache, cfg, rounds, w, lo, hi, rng, news=None, group=3):
@@ -195,7 +214,7 @@ def train(cfg: dict, prices: pd.DataFrame, log=print, news_z: pd.Series | None =
     sel_i = int(train_px.index.searchsorted(pd.Timestamp(cfg["select_start"])))
     lo, hi = 200, sel_i - w - 1
 
-    pop = [random_genome(rng, uni) for _ in range(tr["population"])]
+    pop = index_holders() + [random_genome(rng, uni) for _ in range(tr["population"] - len(index_holders()))]
     best_hist = []
     for gen in range(tr["generations"]):
         sc = survival_scores(pop, train_px, cache, cfg, rounds, w, lo, hi, rng, news)
@@ -237,6 +256,7 @@ def select_from(pop, cfg, train_px, cache, news, rng, log=print):
             group = keep + [dict(mutate(rng.choice(keep), rng, uni), strategy=strat) for _ in range(12)]
         finalists.append(group[0])
 
+    finalists += index_holders()
     # pick on unseen 2022-2023
     n = len(train_px)
     sel_w = min(w, n - sel_i - 2)

@@ -64,6 +64,11 @@ def _slim_marathon(m: dict | None) -> dict | None:
     return out
 
 
+def _load_trust():
+    p = ROOT / "state" / "trust.json"
+    return json.loads(p.read_text()) if p.exists() else None
+
+
 def build(live: dict | None, sim: dict | None = None, path: Path | None = None,
           marathon: dict | None = None) -> Path:
     path = path or ROOT / "docs" / "office.html"
@@ -74,7 +79,8 @@ def build(live: dict | None, sim: dict | None = None, path: Path | None = None,
         mp = ROOT / "state" / "marathon.json"
         marathon = json.loads(mp.read_text()) if mp.exists() else None
     data = json.dumps({"live": _slim(live), "sim": _slim(sim), "train": _slim_marathon(marathon),
-                       "replays": {"live": make_replay(live), "sim": make_replay(sim)}},
+                       "replays": {"live": make_replay(live), "sim": make_replay(sim)},
+                       "trust": _load_trust()},
                       separators=(",", ":"))
     data = data.replace("</", "<\\/")
     html = TEMPLATE.read_text().replace("/*__DATA__*/null", data, 1)
