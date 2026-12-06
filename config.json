@@ -37,7 +37,9 @@
     "window_days": 252,
     "elite": 10,
     "finalists": 20,
-    "seed": 7
+    "seed": 7,
+    "islands": 1,
+    "_islands_help": "Separate populations that evolve apart, then compete. 3 islands made results steadier (worst case $51.59 vs $44.27 over 5 seeds) but not better on average ($56.05 vs $56.03), so it's off (1) by default."
   },
   "mode": "alpaca_paper",
   "_mode_help": "dryrun = pretend trades at real prices (no account needed). alpaca_paper = Alpaca fake-money account. alpaca_live = REAL money (also needs the ALLOW_LIVE secret set to yes).",

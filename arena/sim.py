@@ -53,9 +53,9 @@ class ScoreCache:
     def get(self, g: dict) -> np.ndarray:
         key = (g["strategy"], g["lookback"], g["lookback2"], g["entry"])
         if key not in self.cache:
-            self.cache[key] = score_frame(self.prices, g).to_numpy()
-            if len(self.cache) > 4000:
+            if len(self.cache) > 4000:  # keep memory in check (clear BEFORE adding)
                 self.cache.clear()
+            self.cache[key] = score_frame(self.prices, g).to_numpy()
         return self.cache[key]
 
 
@@ -214,25 +214,34 @@ def train(cfg: dict, prices: pd.DataFrame, log=print, news_z: pd.Series | None =
     sel_i = int(train_px.index.searchsorted(pd.Timestamp(cfg["select_start"])))
     lo, hi = 200, sel_i - w - 1
 
-    pop = index_holders() + [random_genome(rng, uni) for _ in range(tr["population"] - len(index_holders()))]
+    # "islands": several separate populations evolve on their own (different luck),
+    # then their best bots compete together. Bots that only won by luck in one island
+    # have to beat the winners of the others.
     best_hist = []
-    for gen in range(tr["generations"]):
-        sc = survival_scores(pop, train_px, cache, cfg, rounds, w, lo, hi, rng, news)
-        scored = sorted(zip(sc, pop), key=lambda x: x[0], reverse=True)
-        best_hist.append(round(scored[0][0], 2))
-        log(f"gen {gen + 1:>2}/{tr['generations']}  best {scored[0][0]:5.2f} months  "
-            f"median {scored[len(scored) // 2][0]:5.2f}  ({scored[0][1]['strategy']}, news {scored[0][1].get('news_mode')})")
-        elite = [g for _, g in scored[: tr["elite"]]]
-        pop = elite[:]
-        while len(pop) < tr["population"]:
-            r = rng.random()
-            if r < 0.5:
-                pop.append(mutate(rng.choice(elite), rng, uni))
-            elif r < 0.8:
-                a, b = rng.sample(elite, 2)
-                pop.append(mutate(crossover(a, b, rng), rng, uni, 0.1))
-            else:
-                pop.append(random_genome(rng, uni))
+    merged = []
+    n_islands = max(1, tr.get("islands", 1))
+    for isl in range(n_islands):
+        irng = rng if isl == 0 else random.Random(tr["seed"] * 1000 + isl)
+        pop = index_holders() + [random_genome(irng, uni) for _ in range(tr["population"] - len(index_holders()))]
+        for gen in range(tr["generations"]):
+            sc = survival_scores(pop, train_px, cache, cfg, rounds, w, lo, hi, irng, news)
+            scored = sorted(zip(sc, pop), key=lambda x: x[0], reverse=True)
+            best_hist.append(round(scored[0][0], 2))
+            log(f"island {isl + 1} gen {gen + 1:>2}/{tr['generations']}  best {scored[0][0]:5.2f} months  "
+                f"median {scored[len(scored) // 2][0]:5.2f}  ({scored[0][1]['strategy']}, news {scored[0][1].get('news_mode')})")
+            elite = [g for _, g in scored[: tr["elite"]]]
+            pop = elite[:]
+            while len(pop) < tr["population"]:
+                r = irng.random()
+                if r < 0.5:
+                    pop.append(mutate(irng.choice(elite), irng, uni))
+                elif r < 0.8:
+                    a, b = irng.sample(elite, 2)
+                    pop.append(mutate(crossover(a, b, irng), irng, uni, 0.1))
+                else:
+                    pop.append(random_genome(irng, uni))
+        merged += pop[: max(tr["elite"], tr["population"] // n_islands)]
+    pop = merged
 
     return select_from(pop, cfg, train_px, cache, news, rng, log), best_hist
 
