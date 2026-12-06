@@ -60,6 +60,14 @@ The workflow **0 - Collect news mood** uses the New York Times' official Article
 6. **Daily runs** happen automatically on weekdays at 2:30pm ET. You can also run **2 - Daily trading run** by hand.
 7. **Leaderboard:** Settings → Pages → deploy from branch `main`, folder `/docs`. Your arena page goes live at `https://<you>.github.io/<repo>/`.
 
+## Trust test (must pass before real money)
+
+The daily run refuses real money until all 3 checks pass. The office's Live tab shows them:
+
+1. The practice run on unseen real prices beats just holding the S&P 500.
+2. The practice run never fell more than 25% from its high.
+3. 20+ days of pretend trading in the arena, also beating the S&P 500.
+
 ## Going real money (only when you decide)
 
 All three are required:
