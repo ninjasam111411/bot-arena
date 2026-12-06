@@ -2,7 +2,7 @@ name: 2 - Daily trading run
 
 on:
   schedule:
-    - cron: "30 19 * * 1-5"   # weekdays 19:30 UTC = 2:30pm ET (3:30pm in summer), market is open
+    - cron: "7 20 * * 1-5"    # weekdays 20:07 UTC = 3:07pm ET in winter, so your message lands about 3:10pm (4:07pm ET after clocks change in March: switch to "7 19 * * 1-5" then)
   workflow_dispatch:
 
 permissions:
