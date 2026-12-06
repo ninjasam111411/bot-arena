@@ -1,0 +1,17 @@
+name: 5 - Morning plans message
+
+on:
+  schedule:
+    - cron: "27 12 * * 1-5"   # weekdays 12:27 UTC = 7:27am ET in winter, arrives about 7:30 (switch to "27 11 * * 1-5" when clocks change in March)
+  workflow_dispatch:
+
+jobs:
+  plans:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python plans.py

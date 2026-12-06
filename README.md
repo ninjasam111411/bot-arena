@@ -62,7 +62,7 @@ The workflow **0 - Collect news mood** uses the New York Times' official Article
 
 ## Phone notifications (ntfy)
 
-After every trading day, the bots send a summary to the free **ntfy** app: total money, each bot's change, trades, firings, kids and the trust test. They also send one when a marathon finishes. Install ntfy, tap **+**, and subscribe to the topic in `config.json` (`ntfy_topic`). Workflow **4 - Send a test notification** checks that it works.
+After every trading day, the bots send a summary to the free **ntfy** app: total money, each bot's change, trades, firings, kids and the trust test. They also send one when a marathon finishes. Install ntfy, tap **+**, and subscribe to the topic in `config.json` (`ntfy_topic`). Every weekday at about **7:30am ET** a second message (workflow **5 - Morning plans**) lists what each bot plans to do that day: buy, sell, keep holding (with its stop and target prices), or wait. Workflow **4 - Send a test notification** checks that it works.
 
 ## Trust test (must pass before real money)
 
