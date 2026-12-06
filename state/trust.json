@@ -3,13 +3,13 @@
  "checks": [
   {
    "name": "Practice run beats just holding the S&P 500",
-   "ok": false,
-   "detail": "$77.06 vs $94.92 from $60"
+   "ok": true,
+   "detail": "$307.40 vs $94.92 from $60"
   },
   {
    "name": "Practice run never fell more than 25% from its high",
-   "ok": false,
-   "detail": "worst drop 35%"
+   "ok": true,
+   "detail": "worst drop 20%"
   },
   {
    "name": "20+ days of pretend trading, beating the S&P 500",
