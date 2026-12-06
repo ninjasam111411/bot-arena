@@ -117,7 +117,9 @@ def fetch_prices(universe):
     """Weekday history (what the bots trained on). On weekends, today's crypto
     prices are added as an extra row; stock prices stay at Friday's close."""
     import yfinance as yf
-    full = yf.download(universe, period="400d", auto_adjust=True, progress=False)["Close"][universe]
+    full = yf.download(universe, period="400d", auto_adjust=True, progress=False)["Close"]
+    full = full.reindex(columns=universe).dropna(axis=1, how="all")
+    universe = list(full.columns)
     df = full[full.index.dayofweek < 5].ffill(limit=3)
     if is_weekend() and len(full) and full.index[-1].dayofweek >= 5:
         row = df.iloc[-1].copy()
@@ -142,13 +144,9 @@ def main():
     events = []
     log = lambda m: (print(m), events.append(f"{today}: {m}"))
     from arena import trust, universe
-    real_money = (cfg.get("mode") == "alpaca_live" and os.environ.get("ALLOW_LIVE", "").lower() == "yes"
-                  and ((trust.load() or {}).get("passed") or cfg.get("override_trust_test")))
-    tickers, scan_all = universe.for_today(cfg, bool(real_money))
-    if scan_all:
-        cfg = dict(cfg, scan_all=True)
-        print(f"Big market: bots may trade any of {len(tickers)} assets")
-    hist = fetch_prices(tickers)
+    cfg = universe.resolve(cfg)
+    print(f"Market: {len(cfg['universe'])} assets")
+    hist = fetch_prices(cfg["universe"])
     try:  # top up the last few days of news mood (needs NYT_API_KEY)
         collect(str(hist.index[-90].date()), max_calls=15, newest_first=True)
     except Exception as e:

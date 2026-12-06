@@ -220,12 +220,14 @@ def decide(bot: Bot, scores: dict[str, float], prices: dict[str, float], cfg: di
     if stormy or not news_allows_buy(g, news_z):
         return None
     best, best_score = None, 0.0
-    # with the big market (real money), bots may hunt across every ticker they have prices for
-    candidates = scores.keys() if cfg.get("scan_all") else g["assets"]
-    for sym in candidates:
-        sc = scores.get(sym, np.nan)
-        if sc is not None and not np.isnan(sc) and sc > best_score and not np.isnan(prices.get(sym, np.nan)):
-            best, best_score = sym, sc
+    candidates = list(scores.keys()) if cfg.get("scan_all") else g["assets"]
+    if hasattr(scores, "best_of"):  # fast path used by the simulator
+        best = scores.best_of(candidates, prices)
+    else:
+        for sym in candidates:
+            sc = scores.get(sym, np.nan)
+            if sc is not None and not np.isnan(sc) and sc > best_score and not np.isnan(prices.get(sym, np.nan)):
+                best, best_score = sym, sc
     if best is None:
         return None
     dollars = round(bot.cash * g["risk"], 2)

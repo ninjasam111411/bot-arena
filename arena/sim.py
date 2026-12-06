@@ -19,8 +19,9 @@ DATA = ROOT / "data" / "prices.csv"
 def download_prices(cfg: dict, save: bool = True) -> pd.DataFrame:
     import yfinance as yf
     df = yf.download(cfg["universe"], start=cfg["data_start"], auto_adjust=True,
-                     progress=False)["Close"]
-    df = df[cfg["universe"]]
+                     progress=False, threads=True)["Close"]
+    df = df.reindex(columns=cfg["universe"])  # tickers that failed to download stay empty
+    df = df.dropna(axis=1, how="all")
     df = df[df.index.dayofweek < 5]          # weekdays only (stocks + crypto line up)
     df = df.ffill(limit=3)
     if save:
@@ -44,18 +45,66 @@ def market_weather(prices: pd.DataFrame) -> np.ndarray:
     return ((spy > ma) | ma.isna()).to_numpy()
 
 
+class RowView:
+    """A fast, dict-like view of one day's numbers (prices or scores) for every asset.
+    Avoids building a dict of hundreds of assets for every bot every day."""
+    __slots__ = ("arr", "idx", "cols")
+    _ids_cache: dict = {}
+
+    def __init__(self, arr, idx, cols):
+        self.arr, self.idx, self.cols = arr, idx, cols
+
+    def get(self, k, d=float("nan")):
+        i = self.idx.get(k)
+        return d if i is None else float(self.arr[i])
+
+    def __getitem__(self, k):
+        return float(self.arr[self.idx[k]])
+
+    def __contains__(self, k):
+        return k in self.idx
+
+    def keys(self):
+        return self.cols
+
+    def items(self):
+        return zip(self.cols, self.arr)
+
+    def best_of(self, assets, prices: "RowView"):
+        """The asset with the highest positive score that also has a price, or None."""
+        key = (id(self.idx), tuple(assets))
+        ids = RowView._ids_cache.get(key)
+        if ids is None:
+            ids = np.array([self.idx[a] for a in assets if a in self.idx], dtype=int)
+            if len(RowView._ids_cache) > 20000:
+                RowView._ids_cache.clear()
+            RowView._ids_cache[key] = ids
+        if not len(ids):
+            return None
+        v = self.arr[ids]
+        ok = (v > 0) & ~np.isnan(v) & ~np.isnan(prices.arr[ids])
+        if not ok.any():
+            return None
+        j = ids[np.argmax(np.where(ok, v, -np.inf))]
+        return self.cols[j]
+
+
 class ScoreCache:
     def __init__(self, prices: pd.DataFrame):
         self.prices = prices
         self.cache: dict = {}
         self.weather = market_weather(prices)
+        self.cols = list(prices.columns)
+        self.idx = {c: i for i, c in enumerate(self.cols)}
+        # memory guard: about 1.5 GB of cached signals at most, whatever the market size
+        self.max_entries = max(40, int(1.5e9 / max(1, prices.shape[0] * prices.shape[1] * 4)))
 
     def get(self, g: dict) -> np.ndarray:
         key = (g["strategy"], g["lookback"], g["lookback2"], g["entry"])
         if key not in self.cache:
-            if len(self.cache) > 4000:  # keep memory in check (clear BEFORE adding)
+            if len(self.cache) >= self.max_entries:  # keep memory in check (clear BEFORE adding)
                 self.cache.clear()
-            self.cache[key] = score_frame(self.prices, g).to_numpy()
+            self.cache[key] = score_frame(self.prices, g).to_numpy(dtype=np.float32)
         return self.cache[key]
 
 
@@ -69,14 +118,15 @@ def run_bots(bots: list[Bot], prices: pd.DataFrame, cache: ScoreCache, cfg: dict
     px = prices.to_numpy()
     dates = prices.index
     events = []
+    idx = cache.idx
     for t in range(start, end - 1):
-        today = dict(zip(cols, px[t]))
-        fill = dict(zip(cols, px[t + 1]))
+        today = RowView(px[t], idx, cols)
+        fill = RowView(px[t + 1], idx, cols)
         d_next = str(dates[t + 1].date())
         for b in bots:
             if not b.alive:
                 continue
-            sc = dict(zip(cols, cache.get(b.genome)[t]))
+            sc = RowView(cache.get(b.genome)[t], idx, cols)
             act = decide(b, sc, today, cfg, None if news is None else news[t], bool(cache.weather[t]))
             if act and not np.isnan(fill.get(act[1], np.nan)):
                 apply_fill(b, act, fill[act[1]], d_next, cfg)
@@ -136,13 +186,14 @@ def _run_group(genomes, prices, cache, cfg, s, e, news):
     start_money = cfg["starting_money_per_bot"]
     bots = [Bot(id=str(i), genome=g, cash=start_money, born="") for i, g in enumerate(genomes)]
     months = [0] * len(bots)
+    idx = cache.idx
     for t in range(s, e - 1):
-        today = dict(zip(cols, px[t]))
-        fill = dict(zip(cols, px[t + 1]))
+        today = RowView(px[t], idx, cols)
+        fill = RowView(px[t + 1], idx, cols)
         for b in bots:
             if not b.alive:
                 continue
-            sc = dict(zip(cols, cache.get(b.genome)[t]))
+            sc = RowView(cache.get(b.genome)[t], idx, cols)
             act = decide(b, sc, today, cfg, None if news is None else news[t], bool(cache.weather[t]))
             if act and not np.isnan(fill.get(act[1], np.nan)):
                 apply_fill(b, act, fill[act[1]], "", cfg)

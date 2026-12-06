@@ -107,6 +107,8 @@ def main():
     args = ap.parse_args()
 
     cfg = json.loads((ROOT / "config.json").read_text())
+    from arena import universe as _uni
+    cfg = _uni.resolve(cfg)
     prices = load_prices() if args.offline else download_prices(cfg, save=False)
     news_z_all = news_signal(prices.index)
     learn_px = prices.loc[: cfg["select_start"]].iloc[:-1]

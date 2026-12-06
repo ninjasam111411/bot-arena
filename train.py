@@ -27,6 +27,8 @@ def main():
     args = ap.parse_args()
 
     cfg = json.loads((ROOT / "config.json").read_text())
+    from arena import universe as _uni
+    cfg = _uni.resolve(cfg)
     prices = load_prices() if args.offline else download_prices(cfg)
     print(f"Prices: {len(prices)} days, {prices.index[0].date()} to {prices.index[-1].date()}")
 

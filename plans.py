@@ -57,12 +57,15 @@ def bot_plan(b: Bot, scores, latest, cfg, news_z, market_ok) -> str:
 
 def main():
     cfg = json.loads((ROOT / "config.json").read_text())
+    from arena import universe as _uni
+    cfg = _uni.resolve(cfg)
     sp = ROOT / "state" / "arena.json"
     if not sp.exists():
         return
     state = json.loads(sp.read_text())
     import yfinance as yf
-    hist = yf.download(cfg["universe"], period="400d", auto_adjust=True, progress=False)["Close"][cfg["universe"]]
+    hist = yf.download(cfg["universe"], period="400d", auto_adjust=True, progress=False)["Close"]
+    hist = hist.reindex(columns=cfg["universe"]).dropna(axis=1, how="all")
     hist = hist[hist.index.dayofweek < 5].ffill(limit=3)
     latest = {k: float(v) for k, v in hist.iloc[-1].items() if not np.isnan(v)}
     market_ok = bool(market_weather(hist)[-1])
