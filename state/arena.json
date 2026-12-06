@@ -3,7 +3,7 @@
  "started": "2026-12-05",
  "updated": "2026-12-05",
  "pool": 0.0,
- "money_in": 60.0,
+ "money_in": 80.0,
  "last_month": null,
  "last_run": null,
  "bots": [
@@ -125,10 +125,54 @@
    "donated": 0.0,
    "month_start": 20.0,
    "history": []
+  },
+  {
+   "id": "bot-trend",
+   "genome": {
+    "strategy": "trend",
+    "lookback": 50,
+    "lookback2": 200,
+    "entry": 0.0,
+    "stop_loss": 0.15,
+    "take_profit": 5.0,
+    "risk": 1.0,
+    "hold_max": 90,
+    "assets": [
+     "SPY",
+     "QQQ",
+     "IWM",
+     "DIA",
+     "GLD",
+     "TLT",
+     "XLE",
+     "XLK",
+     "XLF",
+     "BTC-USD",
+     "ETH-USD"
+    ],
+    "news_mode": "off",
+    "news_threshold": 0.5,
+    "reproduce_at": 40.0,
+    "weather": "off",
+    "hold_min": 10
+   },
+   "cash": 20.0,
+   "born": "2026-12-05",
+   "parent": null,
+   "generation": 0,
+   "alive": true,
+   "died": null,
+   "death_reason": null,
+   "position": null,
+   "donated": 0.0,
+   "month_start": 20.0,
+   "trades": [],
+   "history": []
   }
  ],
  "events": [
-  "2026-12-05: released bot-lnxb8, bot-rdqs8, bot-266ha with $20 each"
+  "2026-12-05: released bot-lnxb8, bot-rdqs8, bot-266ha with $20 each",
+  "2026-12-05: bot-trend joined: a classic trend follower (50-day vs 200-day average) across stocks, gold, bonds and crypto, with $20"
  ],
  "last_prices": {}
 }
