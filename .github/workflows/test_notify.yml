@@ -1,0 +1,25 @@
+name: 4 - Send a test notification
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Send today's bot summary as a test
+        run: |
+          python -c "
+          import json
+          from arena import notify
+          st = json.load(open('state/arena.json'))
+          lp = st.get('last_prices') or {}
+          t, b = notify.daily_summary(st, [], lp, None)
+          ok = notify.send('TEST - ' + t, b + '\n\nIf you can read this, notifications work!', tags='tada')
+          print('sent' if ok else 'failed')
+          "

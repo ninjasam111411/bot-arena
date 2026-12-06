@@ -60,6 +60,10 @@ The workflow **0 - Collect news mood** uses the New York Times' official Article
 6. **Daily runs** happen automatically on weekdays at 2:30pm ET. You can also run **2 - Daily trading run** by hand.
 7. **Leaderboard:** Settings → Pages → deploy from branch `main`, folder `/docs`. Your arena page goes live at `https://<you>.github.io/<repo>/`.
 
+## Phone notifications (ntfy)
+
+After every trading day, the bots send a summary to the free **ntfy** app: total money, each bot's change, trades, firings, kids and the trust test. They also send one when a marathon finishes. Install ntfy, tap **+**, and subscribe to the topic in `config.json` (`ntfy_topic`). Workflow **4 - Send a test notification** checks that it works.
+
 ## Trust test (must pass before real money)
 
 The daily run refuses real money until all 3 checks pass. The office's Live tab shows them:

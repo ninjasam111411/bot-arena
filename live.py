@@ -205,7 +205,14 @@ def main():
     state["last_run"] = today
     state["updated"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     STATE.write_text(json.dumps(state, indent=1))
-    trust.save(trust.evaluate(state, hist["SPY"] if "SPY" in hist else None))
+    tr_now = trust.evaluate(state, hist["SPY"] if "SPY" in hist else None)
+    trust.save(tr_now)
+    try:
+        from arena import notify
+        title, body = notify.daily_summary(state, events, latest, tr_now)
+        notify.send(title, body, tags="chart_with_upwards_trend")
+    except Exception as e:
+        print(f"notification skipped: {e}")
     tp = ROOT / "state" / "training.json"
     report.build(state, json.loads(tp.read_text()) if tp.exists() else None)
     alive = [b for b in bots if b.alive]

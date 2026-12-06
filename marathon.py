@@ -238,6 +238,17 @@ def main():
         else:
             ck["released"] = False
             print("Not better than the current bots -> kept the current ones.")
+    if done and ck.get("result"):
+        try:
+            from arena import notify
+            r = ck["result"]
+            notify.send("Bot Arena: marathon finished",
+                        f"{ck['worlds']:,} random worlds, {ck['events_seen']:,} random events.\n"
+                        f"Real test: $60 -> ${r['test_total']:.2f} (current bots ${r['current_bots_test_total']:.2f}, "
+                        f"S&P 500 ${r['spy_benchmark']:.2f}).\n"
+                        + ("New bots released!" if ck.get("released") else "Kept the current bots."), tags="trophy")
+        except Exception as e:
+            print(f"notification skipped: {e}")
     ck["top"] = pop[:8]
     CKPT.write_text(json.dumps(ck))
     try:
