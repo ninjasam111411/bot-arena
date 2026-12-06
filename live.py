@@ -220,8 +220,28 @@ def main():
     state["last_run"] = today
     state["updated"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     STATE.write_text(json.dumps(state, indent=1))
+    tr_before = trust.load() or {}
     tr_now = trust.evaluate(state, hist["SPY"] if "SPY" in hist else None)
     trust.save(tr_now)
+    try:  # big-moment alerts: trust test passed / lost, and readiness check-ins at 20, 40, 60 days
+        from arena import notify
+        days = len({d for b in state["bots"] for d, _ in (b.get("history") or [])})
+        detail = "\n".join(f"{'✓' if c['ok'] else '✗'} {c['name']}: {c['detail']}" for c in tr_now["checks"])
+        if tr_now["passed"] and not tr_before.get("passed"):
+            notify.send("READY? Bots passed the trust test",
+                        "All checks passed. They may be ready for a SMALL real-money test.\n\n" + detail +
+                        "\n\nYour call: nothing changes until you switch it on.", tags="tada,moneybag", priority="high")
+        elif tr_before.get("passed") and not tr_now["passed"]:
+            notify.send("Bots no longer pass the trust test", detail, tags="warning", priority="high")
+        if days in (20, 40, 60) and state.get("last_checkin") != days:
+            state["last_checkin"] = days
+            STATE.write_text(json.dumps(state, indent=1))
+            verdict = ("Looking good so far - keep watching." if tr_now["passed"] else
+                       "Not ready yet." if days < 60 else
+                       "60 days and still not passing: these bots probably can't beat the market. Time to rethink before any real money.")
+            notify.send(f"{days}-day check-in: are the bots ready?", verdict + "\n\n" + detail, tags="calendar")
+    except Exception as e:
+        print(f"milestone alert skipped: {e}")
     try:
         from arena import notify
         title, body = notify.daily_summary(state, events, latest, tr_now)

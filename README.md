@@ -83,6 +83,8 @@ The daily run refuses real money until all 3 checks pass. The office's Live tab 
 2. The practice run never fell more than 25% from its high.
 3. 20+ days of pretend trading in the arena, also beating the S&P 500.
 
+You get a special phone alert the day the trust test passes (or stops passing), plus readiness check-ins after 20, 40 and 60 trading days.
+
 ## Going real money (only when you decide)
 
 All three are required:
