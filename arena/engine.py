@@ -220,7 +220,9 @@ def decide(bot: Bot, scores: dict[str, float], prices: dict[str, float], cfg: di
     if stormy or not news_allows_buy(g, news_z):
         return None
     best, best_score = None, 0.0
-    for sym in g["assets"]:
+    # with the big market (real money), bots may hunt across every ticker they have prices for
+    candidates = scores.keys() if cfg.get("scan_all") else g["assets"]
+    for sym in candidates:
         sc = scores.get(sym, np.nan)
         if sc is not None and not np.isnan(sc) and sc > best_score and not np.isnan(prices.get(sym, np.nan)):
             best, best_score = sym, sc

@@ -4,3 +4,4 @@ yfinance>=0.2.40
 alpaca-py>=0.30
 requests>=2.31
 vaderSentiment>=3.3.2
+lxml>=5.0

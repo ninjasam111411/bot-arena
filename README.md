@@ -21,7 +21,7 @@ Each bot has DNA that says:
 
 A bot holds one thing at a time, or cash.
 
-**Their toolbox (and its limits):** bots can buy anything in the `universe` list: big US stocks, sector funds, gold, silver, bonds, international and emerging markets, crypto, and "inverse" funds (SH, PSQ) that rise when the market falls. They can **never** borrow, use margin or leverage, short-sell or trade options, because those can lose more than the bot's $20.
+**Their toolbox (and its limits):** bots can buy anything in the `universe` list: big US stocks, sector funds, gold, silver, bonds, international and emerging markets, crypto, and "inverse" funds (SH, PSQ) that rise when the market falls. Once real money is on (and the trust test has passed), `live_universe: "big"` opens up the big market: every S&P 500 and Nasdaq-100 company plus those funds and crypto, about 650 choices, and bots may hunt across all of it. They can **never** borrow, use margin or leverage, short-sell or trade options, because those can lose more than the bot's $20.
 
 ## How training works (made hard on purpose)
 

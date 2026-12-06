@@ -141,7 +141,14 @@ def main():
 
     events = []
     log = lambda m: (print(m), events.append(f"{today}: {m}"))
-    hist = fetch_prices(cfg["universe"])
+    from arena import trust, universe
+    real_money = (cfg.get("mode") == "alpaca_live" and os.environ.get("ALLOW_LIVE", "").lower() == "yes"
+                  and ((trust.load() or {}).get("passed") or cfg.get("override_trust_test")))
+    tickers, scan_all = universe.for_today(cfg, bool(real_money))
+    if scan_all:
+        cfg = dict(cfg, scan_all=True)
+        print(f"Big market: bots may trade any of {len(tickers)} assets")
+    hist = fetch_prices(tickers)
     try:  # top up the last few days of news mood (needs NYT_API_KEY)
         collect(str(hist.index[-90].date()), max_calls=15, newest_first=True)
     except Exception as e:
@@ -152,7 +159,6 @@ def main():
     nz = news_signal(hist.index).iloc[-1]
     news_z = None if pd.isna(nz) else float(nz)
     latest = {k: float(v) for k, v in hist.iloc[-1].items() if not np.isnan(v)}
-    from arena import trust
     tr = trust.evaluate(state, hist["SPY"] if "SPY" in hist else None)
     mode = cfg.get("mode", "dryrun")
     if mode == "alpaca_live" and not tr["passed"] and not cfg.get("override_trust_test"):

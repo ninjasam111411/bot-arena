@@ -66,5 +66,7 @@
   "_careful_help": "true = in the arena (where money is real), new bots only fine-tune the best bot's numbers. Wild experiments happen in training simulations instead.",
   "ntfy_topic": "bot-arena-ywt1zn6oqij8",
   "site_url": "https://bot-arena-b8b.pages.dev",
-  "_universe_help": "What the bots may trade. SH and PSQ go UP when the S&P 500 / Nasdaq go down, so bots can profit from falling markets without borrowing (they can never lose more than they put in)."
+  "_universe_help": "What the bots may trade. SH and PSQ go UP when the S&P 500 / Nasdaq go down, so bots can profit from falling markets without borrowing (they can never lose more than they put in).",
+  "live_universe": "big",
+  "_live_universe_help": "'big' = once real money is on, bots may trade every S&P 500 and Nasdaq-100 company plus the funds and crypto above. 'normal' = stay with the list above."
 }
