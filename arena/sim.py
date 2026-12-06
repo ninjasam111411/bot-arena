@@ -110,11 +110,39 @@ class RowView:
         return self.cols[j]
 
 
+def membership_mask(prices: pd.DataFrame, cfg: dict | None = None) -> np.ndarray | None:
+    """Point-in-time honesty: on each past day, a company only counts if it was ACTUALLY
+    in the S&P 500 that day. Core assets (funds, crypto, the starter stocks) always count.
+    Stops replays from 'picking' companies that only joined the index after soaring."""
+    from pathlib import Path
+    f = ROOT / "data" / "sp500_membership.csv"
+    if not f.exists() or (cfg is not None and not cfg.get("point_in_time", True)):
+        return None
+    core = set((cfg or {}).get("base_universe") or (cfg or {}).get("universe") or [])
+    m = pd.read_csv(f)
+    m["ticker"] = m["ticker"].str.replace(".", "-", regex=False)
+    m["start_date"] = pd.to_datetime(m["start_date"])
+    m["end_date"] = pd.to_datetime(m["end_date"]).fillna(pd.Timestamp("2100-01-01"))
+    idx = prices.index
+    mask = np.zeros(prices.shape, dtype=bool)
+    groups = {t: g for t, g in m.groupby("ticker")}
+    for j, c in enumerate(prices.columns):
+        if c in core or c not in groups:
+            mask[:, j] = c in core  # core always allowed; unknown non-core (e.g. Nasdaq-only) never in the past
+            continue
+        col = np.zeros(len(idx), dtype=bool)
+        for _, r in groups[c].iterrows():
+            col |= (idx >= r["start_date"]) & (idx <= r["end_date"])
+        mask[:, j] = col
+    return mask
+
+
 class ScoreCache:
-    def __init__(self, prices: pd.DataFrame):
+    def __init__(self, prices: pd.DataFrame, mask: np.ndarray | None = None):
         self.prices = prices
         self.cache: dict = {}
         self.weather = market_weather(prices)
+        self.mask = mask  # point-in-time index membership (None = everything allowed)
         self.cols = list(prices.columns)
         self.idx = {c: i for i, c in enumerate(self.cols)}
         # memory guard: about 1.5 GB of cached signals at most, whatever the market size
@@ -125,7 +153,10 @@ class ScoreCache:
         if key not in self.cache:
             if len(self.cache) >= self.max_entries:  # keep memory in check (clear BEFORE adding)
                 self.cache.clear()
-            self.cache[key] = score_frame(self.prices, g).to_numpy(dtype=np.float32)
+            arr = score_frame(self.prices, g).to_numpy(dtype=np.float32)
+            if self.mask is not None:
+                arr = np.where(self.mask, arr, np.nan).astype(np.float32)
+            self.cache[key] = arr
         return self.cache[key]
 
 
@@ -280,7 +311,7 @@ def train(cfg: dict, prices: pd.DataFrame, log=print, news_z: pd.Series | None =
     uni = cfg["universe"]
     train_px = prices.loc[: cfg["train_end"]]
     news = None if news_z is None else news_z.reindex(train_px.index).to_numpy()
-    cache = ScoreCache(train_px)
+    cache = ScoreCache(train_px, membership_mask(train_px, cfg))
     w = tr["window_days"]
     rounds = tr["windows_per_genome"]
     sel_i = int(train_px.index.searchsorted(pd.Timestamp(cfg["select_start"])))
@@ -362,7 +393,7 @@ def validate(cfg: dict, prices: pd.DataFrame, genomes: list[dict], seed: int = 1
     rng = random.Random(seed)
     start_date = pd.Timestamp(cfg["validate_start"])
     start = int(prices.index.searchsorted(start_date))
-    cache = ScoreCache(prices)
+    cache = ScoreCache(prices, membership_mask(prices, cfg))
     first = str(prices.index[start].date())
     bots = [Bot(id=new_id(rng), genome=g, cash=cfg["starting_money_per_bot"], born=first)
             for g in genomes[: cfg["starting_bots"]]]

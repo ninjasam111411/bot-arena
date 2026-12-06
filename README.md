@@ -89,12 +89,18 @@ After every trading day, the bots send a summary to the free **ntfy** app: total
   - Any holding down **8%** today, or past its safety stop → that bot sells right away.
   - Buying the dip stays in the daily run, where dip-buying bots can grab bargains.
 
+## Honest testing
+
+- **Point-in-time stock lists:** in every replay of the past, a company only counts if it was *actually* in the S&P 500 that day. Data comes from `data/sp500_membership.csv`. One limit remains: companies that later went bankrupt have no price data, so replays can still be slightly too kind.
+- **Walk-forward test** (workflow **8**, monthly): train only on data before a date, trade the next 3 months, slide forward 3 months, and repeat from 2019 to now. That's about 30 truly unseen tests.
+- **Monkey test:** in each of those stretches, bots with random DNA play by the same rules. If the evolved bots can't beat random ones, their skill is luck.
+
 ## Trust test (must pass before real money)
 
 The daily run refuses real money until all 3 checks pass. The office's Live tab shows them:
 
-1. The practice run on unseen real prices beats just holding the S&P 500.
-2. The practice run never fell more than 25% from its high.
+1. Walk-forward: beats the S&P 500 in 55%+ of unseen 3-month tests, beats random bots, and grows more overall.
+2. The practice run never fell more than 50% from its high (your limit).
 3. 20+ days of pretend trading in the arena, also beating the S&P 500.
 
 You get a special phone alert the day the trust test passes (or stops passing), plus readiness check-ins after 20, 40 and 60 trading days.

@@ -1,0 +1,47 @@
+name: 8 - Honest test (walk-forward + monkeys)
+
+on:
+  schedule:
+    - cron: "17 9 1 * *"   # first day of each month
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: walkforward
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Train-then-test through history, plus random "monkey" bots
+        run: |
+          set +e
+          python -u walkforward.py 2>&1 | grep -v Warning | tee out.txt
+          status=${PIPESTATUS[0]}
+          echo '```' >> $GITHUB_STEP_SUMMARY; tail -45 out.txt >> $GITHUB_STEP_SUMMARY; echo '```' >> $GITHUB_STEP_SUMMARY
+          python -c "
+          from arena import notify
+          lines=open('out.txt').read().split('SUMMARY')
+          if len(lines)>1: notify.send('Honest test results', lines[1].strip()[:900], tags='microscope')
+          "
+          exit $status
+      - name: Save
+        if: always()
+        run: |
+          git config user.name "bot-arena"
+          git config user.email "bot-arena@users.noreply.github.com"
+          git add state/walkforward.json || true
+          git commit -m "Walk-forward test" || exit 0
+          for i in 1 2 3; do git pull --rebase --autostash -X theirs && git push && break; sleep 5; done

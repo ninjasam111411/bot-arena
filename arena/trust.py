@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MIN_PAPER_DAYS = 20
-MAX_DROP = 0.25
+MAX_DROP = 0.50  # Eleanor's limit: she's OK with drops up to 50%
 
 
 def _total_series(state: dict) -> list[tuple[str, float]]:
@@ -63,12 +63,19 @@ def evaluate(live: dict | None, spy_prices=None) -> dict:
     val = json.loads(tp.read_text())["validation"] if tp.exists() else {}
     sim = json.loads(sp.read_text()) if sp.exists() else {}
 
-    test_total, bench = val.get("final_total"), val.get("spy_benchmark")
-    ok1 = test_total is not None and bench is not None and test_total >= bench
-    cfg = json.loads((ROOT / "config.json").read_text())
-    rosy = " (likely too rosy: the big market uses TODAY's index lists, which include companies that joined only after big gains)" if cfg.get("market") == "big" else ""
-    checks.append({"name": "Practice run beats just holding the S&P 500",
-                   "ok": bool(ok1), "detail": f"${test_total or 0:.2f} vs ${bench or 0:.2f} from $60{rosy}"})
+    wf_path = ROOT / "state" / "walkforward.json"
+    if wf_path.exists():  # the honest version: many unseen 3-month tests + random "monkey" bots
+        wf = json.loads(wf_path.read_text())["summary"]
+        ok1 = wf["beat_spy_share"] >= 0.55 and wf["beat_monkeys_share"] >= 0.6 and wf["bots_growth"] > wf["spy_growth"]
+        checks.append({"name": "Walk-forward: beats the S&P 500 in 55%+ of unseen 3-month tests and beats random bots",
+                       "ok": bool(ok1),
+                       "detail": f"{wf['tests']} tests: beat S&P 500 {wf['beat_spy_share']:.0%}, beat random bots "
+                                 f"{wf['beat_monkeys_share']:.0%}; $1 grew to ${wf['bots_growth']:.2f} vs S&P ${wf['spy_growth']:.2f}"})
+    else:
+        test_total, bench = val.get("final_total"), val.get("spy_benchmark")
+        ok1 = test_total is not None and bench is not None and test_total >= bench
+        checks.append({"name": "Practice run beats just holding the S&P 500",
+                       "ok": bool(ok1), "detail": f"${test_total or 0:.2f} vs ${bench or 0:.2f} from $60 (walk-forward test not run yet)"})
 
     drop = _max_drop(_total_series(sim)) if sim else None
     ok2 = drop is not None and drop <= MAX_DROP

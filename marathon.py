@@ -23,7 +23,7 @@ import pandas as pd
 from arena import report
 from arena.engine import Bot, crossover, index_holders, mutate, new_id, random_genome
 from arena.news import news_signal
-from arena.sim import (ScoreCache, download_prices, load_prices, record_world, select_from,
+from arena.sim import (ScoreCache, download_prices, load_prices, membership_mask, record_world, select_from,
                        survival_scores, validate)
 from arena.synth import make_world
 
@@ -72,11 +72,11 @@ def publish_progress(ck, pop):
         print(f"website updated ({ck['hours_done']:.1f}h)")
 
 
-def evolve(pop, prices, news, cfg, rng, gens, log):
+def evolve(pop, prices, news, cfg, rng, gens, log, mask=None):
     tr = cfg["training"]
     uni = cfg["universe"]
     w = min(tr["window_days"], len(prices) - 230)
-    cache = ScoreCache(prices)
+    cache = ScoreCache(prices, mask)
     best = 0.0
     for _ in range(gens):
         sc = survival_scores(pop, prices, cache, cfg, tr["windows_per_genome"], w, 200,
@@ -113,6 +113,7 @@ def main():
     news_z_all = news_signal(prices.index)
     learn_px = prices.loc[: cfg["select_start"]].iloc[:-1]
     learn_news = news_z_all.reindex(learn_px.index).to_numpy()
+    learn_mask = membership_mask(learn_px, cfg)
 
     if CKPT.exists() and not args.restart:
         ck = json.loads(CKPT.read_text())
@@ -146,7 +147,7 @@ def main():
     best_window = 0.0
     while time.time() - t0 < budget:
         if rng.random() < 0.25:  # stay grounded in real history now and then
-            pop, best = evolve(pop, learn_px, learn_news, cfg, rng, 2, print)
+            pop, best = evolve(pop, learn_px, learn_news, cfg, rng, 2, print, mask=learn_mask)
             ck["real_rounds"] += 1
             ck["generations"] += 2
             msg = f"real 2016-2021 round: best {best:.2f} months"
@@ -187,7 +188,7 @@ def main():
     if done:
         ck["finished"] = True
         train_px = prices.loc[: cfg["train_end"]]
-        cache = ScoreCache(train_px)
+        cache = ScoreCache(train_px, membership_mask(train_px, cfg))
         tnews = news_z_all.reindex(train_px.index).to_numpy()
         ordered = select_from(pop, cfg, train_px, cache, tnews, rng)
         top = [g for _, g in ordered]
