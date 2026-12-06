@@ -76,6 +76,13 @@ The workflow **0 - Collect news mood** uses the New York Times' official Article
 6. **Daily runs** happen automatically every day (weekends: crypto only, since the stock market is closed; weekend messages only when something happens) on weekdays at about 3:07pm ET (message around 3:10pm). You can also run **2 - Daily trading run** by hand.
 7. **Leaderboard:** Settings → Pages → deploy from branch `main`, folder `/docs`. Your arena page goes live at `https://<you>.github.io/<repo>/`.
 
+## Smarter trading
+
+- **Risk-based bet size** (`sizing` gene): "risk" puts less money into wild assets and more into steady ones. "equal" splits evenly.
+- **Bot council:** every release adds a council bot that buys what most of the top 5 bots agree on, spread over 3 holdings.
+- **Real-world costs:** each buy or sell pays the price gap plus slippage (0.15% for stocks and funds, 0.4% for crypto). Orders fill at the next day's price, so there's no peeking.
+- **Fear gauge** (`fear_gate` gene): bots can sit out when the VIX fear index is above their limit. Interest rates and the dollar index are saved too (`data/indicators.csv`).
+
 ## Phone notifications (ntfy)
 
 After every trading day, the bots send a summary to the free **ntfy** app: total money, each bot's change, trades, firings, kids and the trust test. They also send one when a marathon finishes. Install ntfy, tap **+**, and subscribe to your private topic, which is stored as the repo secret `NTFY_TOPIC` so it stays hidden even though the code is public. Every weekday at about **7:30am ET** a second message (workflow **5 - Morning plans**) lists what each bot plans to do that day: buy, sell, keep holding (with its stop and target prices), or wait. Workflow **4 - Send a test notification** checks that it works.

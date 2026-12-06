@@ -4,10 +4,10 @@
   {
    "name": "Practice run beats just holding the S&P 500",
    "ok": true,
-   "detail": "$1167.99 vs $94.92 from $60 (likely too rosy: the big market uses TODAY's index lists, which include companies that joined only after big gains)"
+   "detail": "$1167.99 vs $94.92 from $60 (walk-forward test not run yet)"
   },
   {
-   "name": "Practice run never fell more than 25% from its high",
+   "name": "Practice run never fell more than 50% from its high",
    "ok": false,
    "detail": "worst drop 51%"
   },

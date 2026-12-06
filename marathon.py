@@ -216,12 +216,15 @@ def main():
             today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
             fresh = [Bot(id=new_id(rng), genome=g, cash=cfg["starting_money_per_bot"], born=today)
                      for g in top[: cfg["starting_bots"]]]
+            if cfg.get("council", True):  # plus one "council" bot that follows the top bots' majority vote
+                from arena.engine import make_council
+                fresh.append(Bot(id=new_id(rng), genome=make_council(top[:5]), cash=cfg["starting_money_per_bot"], born=today))
             keep = []
             if arena_file.exists():  # bots marked "protected" keep their desks
                 keep = [b for b in json.loads(arena_file.read_text())["bots"]
                         if b.get("alive") and b["genome"].get("protected")]
             state = {"mode": cfg["mode"], "started": today, "updated": today, "pool": 0.0,
-                     "money_in": money_in + 20.0 * len(keep), "last_month": None, "last_run": None,
+                     "money_in": cfg["starting_money_per_bot"] * len(fresh) + 20.0 * len(keep), "last_month": None, "last_run": None,
                      "bots": [b.to_dict() for b in fresh] + keep,
                      "events": [f"{today}: marathon-trained bots released ({ck['worlds']} random worlds, "
                                 f"{ck['events_seen']} random events)"], "last_prices": {}}

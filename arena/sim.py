@@ -27,7 +27,26 @@ def download_prices(cfg: dict, save: bool = True) -> pd.DataFrame:
     if save:
         DATA.parent.mkdir(exist_ok=True)
         df.to_csv(DATA)
+        try:
+            download_indicators(cfg["data_start"])
+        except Exception as e:
+            print(f"indicators skipped: {e}")
     return df
+
+
+IND = ROOT / "data" / "indicators.csv"
+
+
+def download_indicators(start: str) -> pd.DataFrame:
+    """Market mood gauges (not tradable): VIX fear index, 10-year interest rate, US dollar index."""
+    import yfinance as yf
+    df = yf.download(["^VIX", "^TNX", "DX-Y.NYB"], start=start, auto_adjust=True, progress=False)["Close"]
+    df.to_csv(IND)
+    return df
+
+
+def load_indicators() -> pd.DataFrame:
+    return pd.read_csv(IND, index_col=0, parse_dates=True) if IND.exists() else pd.DataFrame()
 
 
 def load_prices() -> pd.DataFrame:
@@ -143,6 +162,12 @@ class ScoreCache:
         self.cache: dict = {}
         self.weather = market_weather(prices)
         self.mask = mask  # point-in-time index membership (None = everything allowed)
+        self.vol = prices.pct_change(fill_method=None).rolling(20, min_periods=10).std().to_numpy(dtype=np.float32)
+        ind = load_indicators()
+        if not ind.empty and "^VIX" in ind and len(prices) and prices.index[0].year < 2100 and prices.index[-1] <= ind.index[-1] + pd.Timedelta(days=10):
+            self.vix = ind["^VIX"].reindex(prices.index, method="ffill").to_numpy()
+        else:  # made-up worlds have no fear index
+            self.vix = np.full(len(prices), np.nan)
         self.cols = list(prices.columns)
         self.idx = {c: i for i, c in enumerate(self.cols)}
         # memory guard: about 1.5 GB of cached signals at most, whatever the market size
@@ -150,6 +175,8 @@ class ScoreCache:
 
     def get(self, g: dict) -> np.ndarray:
         key = (g["strategy"], g["lookback"], g["lookback2"], g["entry"])
+        if g["strategy"] == "council":
+            key = key + tuple((m["strategy"], m["lookback"], m["lookback2"], m["entry"]) for m in g.get("members", []))
         if key not in self.cache:
             if len(self.cache) >= self.max_entries:  # keep memory in check (clear BEFORE adding)
                 self.cache.clear()
@@ -179,7 +206,8 @@ def run_bots(bots: list[Bot], prices: pd.DataFrame, cache: ScoreCache, cfg: dict
             if not b.alive:
                 continue
             sc = RowView(cache.get(b.genome)[t], idx, cols)
-            for act in decide(b, sc, today, cfg, None if news is None else news[t], bool(cache.weather[t])):
+            for act in decide(b, sc, today, cfg, None if news is None else news[t], bool(cache.weather[t]),
+                              vols=RowView(cache.vol[t], idx, cols), fear=float(cache.vix[t])):
                 if not np.isnan(fill.get(act[1], np.nan)):
                     apply_fill(b, act, fill[act[1]], d_next, cfg)
             for pos in b.positions:
@@ -246,7 +274,8 @@ def _run_group(genomes, prices, cache, cfg, s, e, news):
             if not b.alive:
                 continue
             sc = RowView(cache.get(b.genome)[t], idx, cols)
-            for act in decide(b, sc, today, cfg, None if news is None else news[t], bool(cache.weather[t])):
+            for act in decide(b, sc, today, cfg, None if news is None else news[t], bool(cache.weather[t]),
+                              vols=RowView(cache.vol[t], idx, cols), fear=float(cache.vix[t])):
                 if not np.isnan(fill.get(act[1], np.nan)):
                     apply_fill(b, act, fill[act[1]], "", cfg)
             for pos in b.positions:

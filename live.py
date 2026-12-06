@@ -154,6 +154,13 @@ def main():
     from arena.sim import market_weather
     market_ok = bool(market_weather(hist)[-1])
     print(f"Market weather: {'calm (S&P 500 above its 200-day average)' if market_ok else 'stormy (S&P 500 below its 200-day average)'}")
+    vols = hist.pct_change(fill_method=None).rolling(20, min_periods=10).std().iloc[-1].to_dict()
+    try:
+        import yfinance as yf
+        vix = float(yf.download("^VIX", period="10d", progress=False)["Close"].dropna().iloc[-1].squeeze())
+        print(f"Fear index (VIX): {vix:.1f}")
+    except Exception:
+        vix = None
     nz = news_signal(hist.index).iloc[-1]
     news_z = None if pd.isna(nz) else float(nz)
     latest = {k: float(v) for k, v in hist.iloc[-1].items() if not np.isnan(v)}
@@ -172,7 +179,7 @@ def main():
         for pos in b.positions:
             pos["days"] += 1
         scores = {k: float(v) for k, v in score_frame(hist, b.genome).iloc[-1].items()}
-        for act in decide(b, scores, latest, cfg, news_z, market_ok):
+        for act in decide(b, scores, latest, cfg, news_z, market_ok, vols=vols, fear=vix):
             if not broker.can_trade(act[1]):
                 continue
             try:

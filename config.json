@@ -74,5 +74,11 @@
     "market_drop_sell": 0.04,
     "position_day_drop_sell": 0.08
   },
-  "_crash_help": "Safety: no position may lose more than max_stop_loss (25%). The crash watch checks every hour while the market is open: S&P 500 down 2% today -> alert; down 4% -> bots sell stocks; any holding down 8% today -> that bot sells."
+  "_crash_help": "Safety: no position may lose more than max_stop_loss (25%). The crash watch checks every hour while the market is open: S&P 500 down 2% today -> alert; down 4% -> bots sell stocks; any holding down 8% today -> that bot sells.",
+  "costs": {
+    "default": 0.0015,
+    "crypto": 0.004
+  },
+  "council": true,
+  "_costs_help": "Cost of each buy or sell as a share of the trade (price gap + slippage). Crypto gaps are wider."
 }

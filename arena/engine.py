@@ -73,7 +73,22 @@ def random_genome(rng: random.Random, universe: list[str]) -> dict:
         "hold_min": rng.randint(1, 20),
         # how many different things it holds at once (spreading out = smaller swings)
         "slots": rng.randint(1, 5),
+        # how it splits money between holdings: equal, or by risk (less in wild assets)
+        "sizing": rng.choice(["equal", "risk"]),
+        # fear gauge: "on" = stay out when the VIX fear index is above fear_max
+        "fear_gate": rng.choice(["off", "off", "on"]),
+        "fear_max": round(rng.uniform(18, 45), 1),
     }
+
+
+def make_council(members: list[dict]) -> dict:
+    """One bot whose decisions are a majority vote of several good bots."""
+    members = [copy.deepcopy({k: v for k, v in m.items() if k != "members"}) for m in members if m.get("strategy") != "council"][:5]
+    assets = sorted({a for m in members for a in m.get("assets", [])})
+    return {"strategy": "council", "members": members, "lookback": 20, "lookback2": 50, "entry": 0.05,
+            "stop_loss": 0.2, "take_profit": 1.0, "risk": 1.0, "hold_max": 60, "assets": assets,
+            "news_mode": "off", "news_threshold": 0.5, "reproduce_at": 60.0, "weather": "off",
+            "hold_min": 5, "slots": 3, "sizing": "risk", "fear_gate": "off", "fear_max": 35.0}
 
 
 def index_holders() -> list[dict]:
@@ -122,6 +137,11 @@ def mutate(genome: dict, rng: random.Random, universe: list[str], strength: floa
     if structural and rng.random() < 0.2:
         g["slots"] = int(min(8, max(1, g.get("slots", 1) + rng.choice([-1, 1]))))
     g.setdefault("slots", 1)
+    if structural and rng.random() < 0.1:
+        g["sizing"] = rng.choice(["equal", "risk"])
+    if structural and rng.random() < 0.1:
+        g["fear_gate"] = rng.choice(["off", "on"])
+    g["fear_max"] = nudge(g.get("fear_max", 30.0), 15.0, 60.0)
     if structural and rng.random() < 0.3:  # add or drop one asset it is allowed to trade
         assets = set(g["assets"])
         if rng.random() < 0.5 and len(assets) > 2:
@@ -234,6 +254,15 @@ def score_frame(prices: pd.DataFrame, genome: dict) -> pd.DataFrame:
         f = f.reindex(columns=prices.columns)
         f = f.reindex(f.index.union(prices.index)).ffill(limit=6).reindex(prices.index)
         return f - e / 5
+    if s == "council":
+        # a team vote: what share of the member bots like each asset today (above 50% = majority)
+        votes = None
+        for m in genome.get("members", []):
+            v = (score_frame(prices, m) > 0).astype(float)
+            votes = v if votes is None else votes + v
+        if votes is None:
+            return pd.DataFrame(np.nan, index=prices.index, columns=prices.columns)
+        return votes / len(genome["members"]) - 0.5 - e
     if s == "hold":
         # pick the asset with the best long-run climb, then just sit on it
         raw = prices / prices.shift(lb) - 1
@@ -270,13 +299,17 @@ def _exit_reason(bot: Bot, pos: dict, scores, prices, cfg, stormy: bool):
     return change >= g["take_profit"] or pos["days"] >= g["hold_max"] or not (sc > 0)
 
 
-def decide(bot: Bot, scores, prices, cfg: dict, news_z: float | None = None, market_ok: bool | None = None):
+def decide(bot: Bot, scores, prices, cfg: dict, news_z: float | None = None, market_ok: bool | None = None,
+           vols=None, fear: float | None = None):
     """Today's actions for one bot: a list of ('sell', symbol) and ('buy', symbol, dollars).
 
     The bot can hold up to `slots` things at once (its DNA decides, 1-5).
     market_ok = the "market weather": True when the S&P 500 is above its 200-day average."""
     g = bot.genome
     stormy = g.get("weather") == "on" and market_ok is False
+    # fear gauge (VIX): bots with the fear gene stay out when the market is panicking
+    if g.get("fear_gate") == "on" and fear is not None and fear == fear and fear > g.get("fear_max", 30):
+        stormy = True
     actions = [("sell", p["symbol"]) for p in bot.positions if _exit_reason(bot, p, scores, prices, cfg, stormy)]
     if stormy or not news_allows_buy(g, news_z):
         return actions
@@ -298,17 +331,34 @@ def decide(bot: Bot, scores, prices, cfg: dict, news_z: float | None = None, mar
     if not picks:
         return actions
     cents = lambda x: math.floor(x * 100) / 100  # round DOWN so it never spends more than it has
-    each = cents(bot.cash * g["risk"] / len(picks))
-    if each < cfg["min_order"]:  # not enough cash to split: put it into the best one
-        picks, each = picks[:1], cents(bot.cash * g["risk"])
-    if each < cfg["min_order"]:
-        return actions
-    return actions + [("buy", sym, each) for sym in picks]
+    budget = bot.cash * g["risk"]
+    weights = [1.0] * len(picks)
+    if g.get("sizing") == "risk" and vols is not None:
+        # bet less on wild assets, more on steady ones
+        v = [vols.get(sym, np.nan) for sym in picks]
+        if all(x == x and x > 0 for x in v):
+            weights = [1 / x for x in v]
+    tot = sum(weights)
+    orders = [(sym, cents(budget * w / tot)) for sym, w in zip(picks, weights)]
+    orders = [(sym, d) for sym, d in orders if d >= cfg["min_order"]]
+    if not orders:  # not enough cash to split: put it into the best one
+        d = cents(budget)
+        orders = [(picks[0], d)] if d >= cfg["min_order"] else []
+    return actions + [("buy", sym, d) for sym, d in orders]
+
+
+def cost_for(symbol: str, cfg: dict) -> float:
+    """Real-world cost of one buy or sell (price gap between buyers and sellers + slippage).
+    Crypto gaps are wider than big stocks and funds."""
+    costs = cfg.get("costs") or {}
+    if symbol.endswith("-USD"):
+        return costs.get("crypto", 0.004)
+    return costs.get("default", cfg.get("trading_cost", 0.002))
 
 
 def apply_fill(bot: Bot, action, price: float, date: str, cfg: dict, qty: float | None = None):
     """Update the bot's wallet after a (real or simulated) fill."""
-    cost = cfg["trading_cost"]
+    cost = cost_for(action[1], cfg)
     if date:
         bot.trades.append([date, action[0], action[1], round(float(price), 4)])
         if len(bot.trades) > 400:

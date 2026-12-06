@@ -18,7 +18,7 @@ from arena.sim import market_weather
 ROOT = Path(__file__).resolve().parent
 PLAIN = {"momentum": "rising-fastest", "mean_reversion": "dip-buying", "trend": "uptrend",
          "breakout": "new-high", "hold": "strong long-term", "quality_momentum": "steady-climber",
-         "forecaster": "AI-forecast"}
+         "forecaster": "AI-forecast", "council": "team-vote"}
 
 
 def bot_plan(b: Bot, scores, latest, cfg, news_z, market_ok) -> str:
