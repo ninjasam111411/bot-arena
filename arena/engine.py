@@ -12,7 +12,34 @@ from dataclasses import dataclass, field, asdict
 import numpy as np
 import pandas as pd
 
-STRATEGIES = ["momentum", "mean_reversion", "trend", "breakout", "hold"]
+STRATEGIES = ["momentum", "mean_reversion", "trend", "breakout", "hold", "quality_momentum", "forecaster"]
+
+_FORECASTS = None
+
+
+def ai_forecasts() -> pd.DataFrame:
+    """Blended 5-day forecast from the AI models (Chronos + Kronos), one column per ticker.
+    Where the two models disagree on direction, the blend is 0 (no conviction)."""
+    global _FORECASTS
+    if _FORECASTS is None:
+        from pathlib import Path
+        p = Path(__file__).resolve().parent.parent / "data" / "forecasts.csv"
+        if not p.exists():
+            _FORECASTS = pd.DataFrame()
+        else:
+            f = pd.read_csv(p, parse_dates=["date"])
+            ch = f.pivot_table(index="date", columns="ticker", values="chronos") if "chronos" in f else None
+            kr = f.pivot_table(index="date", columns="ticker", values="kronos") if "kronos" in f else None
+            if ch is not None and kr is not None:
+                kr = kr.reindex(index=ch.index.union(kr.index), columns=ch.columns.union(kr.columns))
+                ch = ch.reindex(index=kr.index, columns=kr.columns)
+                both = (ch + kr) / 2
+                agree = np.sign(ch) == np.sign(kr)
+                blend = both.where(agree, 0.0).where(kr.notna(), ch).where(ch.notna(), kr)
+            else:
+                blend = ch if ch is not None else kr
+            _FORECASTS = blend if blend is not None else pd.DataFrame()
+    return _FORECASTS
 
 
 # ---------------------------------------------------------------- genome ----
@@ -172,6 +199,20 @@ def score_frame(prices: pd.DataFrame, genome: dict) -> pd.DataFrame:
         fast, slow = min(lb, lb2), max(lb, lb2) + 1
         raw = prices.rolling(fast).mean() / prices.rolling(slow).mean() - 1
         return raw - e / 3
+    if s == "quality_momentum":
+        # smooth climbs beat jumpy ones: return divided by how bumpy the ride was
+        # (a classic factor from quant research, like Qlib's Alpha158 set)
+        r = prices / prices.shift(lb) - 1
+        vol = prices.pct_change().rolling(lb).std() * np.sqrt(lb)
+        return r / vol.replace(0, np.nan) - e * 10
+    if s == "forecaster":
+        # trade on what the AI forecasters (Chronos + Kronos) expect over the next 5 days
+        f = ai_forecasts()
+        if f.empty:
+            return pd.DataFrame(np.nan, index=prices.index, columns=prices.columns)
+        f = f.reindex(columns=prices.columns)
+        f = f.reindex(f.index.union(prices.index)).ffill(limit=6).reindex(prices.index)
+        return f - e / 5
     if s == "hold":
         # pick the asset with the best long-run climb, then just sit on it
         raw = prices / prices.shift(lb) - 1

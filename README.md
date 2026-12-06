@@ -29,6 +29,20 @@ A bot holds one thing at a time, or cash.
 2. **Pick (2022–2023):** the finalists are re-scored on data they never learned from. The 3 best bots that are **different from each other** win.
 3. **Test (2024–today):** the full arena rules run on unseen data and get compared with just holding SPY.
 
+## AI forecasters (ready-made models)
+
+Workflow **7 - AI forecasts** runs two free, pre-trained models every weekday at 2:43pm ET, just before trading:
+
+- **Chronos-Bolt** (Amazon): a fast general forecaster, used for the likely price in 5 days.
+- **Kronos-mini** (open source, trained on candlesticks from 45+ exchanges): reads the full open/high/low/close/volume picture.
+
+Their forecasts are saved in `data/forecasts.csv`, with a one-time weekly backfill to 2022 so bots can train on them. Two new species use outside knowledge:
+
+- **forecaster:** buys what the AI models expect to rise. When the two models disagree on direction, it doesn't count.
+- **quality momentum:** a classic quant-research factor (like Qlib's Alpha158): buys the smoothest, steadiest climbers, not jumpy ones.
+
+They compete under the same rules and the same trust test as every other bot.
+
 ## Marathon training (random worlds)
 
 Workflow **3 - Marathon training** trains for many hours (default 24) in made-up market histories. Each world is built from shuffled chunks of real price moves, then hit with random events: crashes, rallies, single-stock shocks, wild-swing periods, flash crashes, slow bear markets, and news shocks (where the market might react, ignore the news, or do the opposite).

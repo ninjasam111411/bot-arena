@@ -185,9 +185,9 @@ dt{color:var(--mut)}dd{margin:0;font-weight:600}
 <script>
 {
 const DATA = /*__DATA__*/null;
-const COLORS = {momentum:'#ff7a45', mean_reversion:'#4f8cff', trend:'#22b07d', breakout:'#b26bff', hold:'#f5b301'};
+const COLORS = {momentum:'#ff7a45', mean_reversion:'#4f8cff', trend:'#22b07d', breakout:'#b26bff', hold:'#f5b301', quality_momentum:'#ff5fa2', forecaster:'#2fd3d3'};
 const PLAIN = {momentum:'Buys whatever has been rising the most', mean_reversion:'Buys dips, expecting a bounce',
-  trend:'Rides steady uptrends', breakout:'Jumps in when something hits a new high', hold:'Picks a strong asset and sits on it for months'};
+  trend:'Rides steady uptrends', breakout:'Jumps in when something hits a new high', hold:'Picks a strong asset and sits on it for months', quality_momentum:'Buys the smoothest, steadiest climbers', forecaster:'Follows the AI forecasters (Chronos + Kronos)'};
 const NEWS = {off:'Ignores the news', follow:'Only buys when news is upbeat', contrarian:'Buys when news is gloomy'};
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = v => '$' + (+v).toFixed(2);

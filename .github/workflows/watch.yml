@@ -2,8 +2,8 @@ name: 6 - Crash watch
 
 on:
   schedule:
-    - cron: "41 14-20 * * 1-5"   # hourly 9:41am-3:41pm ET in winter while the market is open (shift one hour earlier after clocks change in March)
-    - cron: "41 */4 * * 0,6"     # weekends: every 4 hours for crypto
+    - cron: "41 15,17,19 * * 1-5"   # 10:41am, 12:41pm, 2:41pm ET (winter) while the market is open
+    - cron: "41 3,15 * * 0,6"   # weekends twice a day for crypto
   workflow_dispatch:
 
 permissions:
@@ -21,6 +21,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
       - run: pip install -r requirements.txt
       - name: Check for crashes and safety stops
         env:

@@ -1,0 +1,48 @@
+name: 7 - AI forecasts (Chronos + Kronos)
+
+on:
+  schedule:
+    - cron: "43 19 * * 1-5"   # weekdays 2:43pm ET (winter), just before the 3:07pm trading run
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: "Make weekly forecasts back to 2022 (one-time, ~30-60 min)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: forecast
+  cancel-in-progress: false
+
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install (CPU-only AI libraries)
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt chronos-forecasting einops safetensors huggingface_hub
+      - name: Make forecasts
+        run: |
+          set +e
+          if [ "${{ inputs.backfill }}" = "true" ]; then python -u forecast.py --backfill 2>&1 | tee out.txt; else python -u forecast.py 2>&1 | tee out.txt; fi
+          status=${PIPESTATUS[0]}
+          echo '```' >> $GITHUB_STEP_SUMMARY; tail -40 out.txt >> $GITHUB_STEP_SUMMARY; echo '```' >> $GITHUB_STEP_SUMMARY
+          exit $status
+      - name: Save
+        if: always()
+        run: |
+          git config user.name "bot-arena"
+          git config user.email "bot-arena@users.noreply.github.com"
+          git add data/forecasts.csv || true
+          git commit -m "AI forecasts" || exit 0
+          for i in 1 2 3; do git pull --rebase --autostash -X theirs && git push && break; sleep 5; done
