@@ -48,7 +48,7 @@ jobs:
           git status --short
           git add state docs || true
           git commit -m "Marathon progress" || echo "nothing to commit"
-          git pull --rebase --autostash && git push
+          for i in 1 2 3; do git pull --rebase --autostash -X theirs && git push && break; sleep 5; done
       - name: Keep going if not finished
         if: always()
         env:
