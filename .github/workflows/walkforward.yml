@@ -4,6 +4,8 @@ on:
   schedule:
     - cron: "17 9 1 * *"   # first day of each month
   workflow_dispatch:
+  push:
+    paths: [".github/run-walkforward"]   # edit this file to start a test
 
 permissions:
   contents: write
