@@ -1,0 +1,387 @@
+{
+ "run_at": "2026-12-07 18:00 UTC",
+ "quick": false,
+ "summary": {
+  "tests": 31,
+  "beat_spy_share": 0.387,
+  "beat_monkeys_share": 0.516,
+  "avg_excess_per_test": -0.003,
+  "bots_growth": 2.706,
+  "spy_growth": 2.944,
+  "monkey_growth": 1.751
+ },
+ "windows": [
+  {
+   "start": "2019-01-01",
+   "end": "2019-03-28",
+   "bots": 59.94,
+   "monkeys": 60.34,
+   "spy": 67.69,
+   "strategies": [
+    "forecaster",
+    "hold",
+    "hold"
+   ]
+  },
+  {
+   "start": "2019-04-01",
+   "end": "2019-06-26",
+   "bots": 67.9,
+   "monkeys": 61.35,
+   "spy": 61.27,
+   "strategies": [
+    "trend",
+    "hold",
+    "hold"
+   ]
+  },
+  {
+   "start": "2019-07-01",
+   "end": "2019-09-25",
+   "bots": 58.9,
+   "monkeys": 57.22,
+   "spy": 60.68,
+   "strategies": [
+    "hold",
+    "hold",
+    "hold"
+   ]
+  },
+  {
+   "start": "2019-10-01",
+   "end": "2019-12-26",
+   "bots": 68.7,
+   "monkeys": 62.33,
+   "spy": 66.4,
+   "strategies": [
+    "hold",
+    "hold",
+    "hold"
+   ]
+  },
+  {
+   "start": "2020-01-01",
+   "end": "2020-03-27",
+   "bots": 61.47,
+   "monkeys": 58.51,
+   "spy": 47.52,
+   "strategies": [
+    "momentum",
+    "breakout",
+    "trend"
+   ]
+  },
+  {
+   "start": "2020-04-01",
+   "end": "2020-06-26",
+   "bots": 60.81,
+   "monkeys": 62.54,
+   "spy": 73.46,
+   "strategies": [
+    "trend",
+    "trend",
+    "forecaster"
+   ]
+  },
+  {
+   "start": "2020-07-01",
+   "end": "2020-09-25",
+   "bots": 59.17,
+   "monkeys": 61.92,
+   "spy": 63.77,
+   "strategies": [
+    "hold",
+    "forecaster",
+    "trend"
+   ]
+  },
+  {
+   "start": "2020-10-01",
+   "end": "2020-12-28",
+   "bots": 65.26,
+   "monkeys": 64.51,
+   "spy": 66.54,
+   "strategies": [
+    "hold",
+    "hold",
+    "momentum"
+   ]
+  },
+  {
+   "start": "2021-01-01",
+   "end": "2021-03-30",
+   "bots": 81.27,
+   "monkeys": 67.85,
+   "spy": 63.55,
+   "strategies": [
+    "quality_momentum",
+    "hold",
+    "trend"
+   ]
+  },
+  {
+   "start": "2021-04-01",
+   "end": "2021-06-28",
+   "bots": 63.16,
+   "monkeys": 65.33,
+   "spy": 64.23,
+   "strategies": [
+    "trend",
+    "hold",
+    "hold"
+   ]
+  },
+  {
+   "start": "2021-07-01",
+   "end": "2021-09-27",
+   "bots": 57.98,
+   "monkeys": 59.38,
+   "spy": 61.9,
+   "strategies": [
+    "hold",
+    "hold",
+    "hold"
+   ]
+  },
+  {
+   "start": "2021-10-01",
+   "end": "2021-12-28",
+   "bots": 60.1,
+   "monkeys": 62.15,
+   "spy": 66.12,
+   "strategies": [
+    "trend",
+    "trend",
+    "breakout"
+   ]
+  },
+  {
+   "start": "2022-01-03",
+   "end": "2022-03-30",
+   "bots": 56.01,
+   "monkeys": 56.56,
+   "spy": 57.79,
+   "strategies": [
+    "hold",
+    "trend",
+    "hold"
+   ]
+  },
+  {
+   "start": "2022-04-01",
+   "end": "2022-06-28",
+   "bots": 55.54,
+   "monkeys": 57.92,
+   "spy": 50.64,
+   "strategies": [
+    "hold",
+    "hold",
+    "momentum"
+   ]
+  },
+  {
+   "start": "2022-07-01",
+   "end": "2022-09-27",
+   "bots": 58.78,
+   "monkeys": 59.46,
+   "spy": 57.42,
+   "strategies": [
+    "hold",
+    "hold",
+    "hold"
+   ]
+  },
+  {
+   "start": "2022-10-03",
+   "end": "2022-12-28",
+   "bots": 61.11,
+   "monkeys": 58.46,
+   "spy": 61.93,
+   "strategies": [
+    "trend",
+    "hold",
+    "trend"
+   ]
+  },
+  {
+   "start": "2023-01-02",
+   "end": "2023-03-29",
+   "bots": 61.0,
+   "monkeys": 59.47,
+   "spy": 63.21,
+   "strategies": [
+    "trend",
+    "forecaster",
+    "trend"
+   ]
+  },
+  {
+   "start": "2023-04-03",
+   "end": "2023-06-28",
+   "bots": 58.48,
+   "monkeys": 61.84,
+   "spy": 63.95,
+   "strategies": [
+    "hold",
+    "trend",
+    "momentum"
+   ]
+  },
+  {
+   "start": "2023-07-03",
+   "end": "2023-09-27",
+   "bots": 57.81,
+   "monkeys": 58.97,
+   "spy": 57.8,
+   "strategies": [
+    "hold",
+    "forecaster",
+    "mean_reversion"
+   ]
+  },
+  {
+   "start": "2023-10-02",
+   "end": "2023-12-27",
+   "bots": 66.85,
+   "monkeys": 63.18,
+   "spy": 67.18,
+   "strategies": [
+    "mean_reversion",
+    "hold",
+    "hold"
+   ]
+  },
+  {
+   "start": "2024-01-01",
+   "end": "2024-03-27",
+   "bots": 61.3,
+   "monkeys": 66.18,
+   "spy": 66.25,
+   "strategies": [
+    "momentum",
+    "momentum",
+    "hold"
+   ]
+  },
+  {
+   "start": "2024-04-01",
+   "end": "2024-06-26",
+   "bots": 55.0,
+   "monkeys": 56.49,
+   "spy": 62.89,
+   "strategies": [
+    "trend",
+    "trend",
+    "hold"
+   ]
+  },
+  {
+   "start": "2024-07-01",
+   "end": "2024-09-25",
+   "bots": 61.05,
+   "monkeys": 59.28,
+   "spy": 62.91,
+   "strategies": [
+    "hold",
+    "trend",
+    "quality_momentum"
+   ]
+  },
+  {
+   "start": "2024-10-01",
+   "end": "2024-12-26",
+   "bots": 65.53,
+   "monkeys": 61.37,
+   "spy": 63.67,
+   "strategies": [
+    "hold",
+    "momentum",
+    "hold"
+   ]
+  },
+  {
+   "start": "2025-01-01",
+   "end": "2025-03-28",
+   "bots": 59.12,
+   "monkeys": 59.49,
+   "spy": 57.06,
+   "strategies": [
+    "hold",
+    "trend",
+    "momentum"
+   ]
+  },
+  {
+   "start": "2025-04-01",
+   "end": "2025-06-26",
+   "bots": 63.33,
+   "monkeys": 59.37,
+   "spy": 65.64,
+   "strategies": [
+    "hold",
+    "hold",
+    "hold"
+   ]
+  },
+  {
+   "start": "2025-07-01",
+   "end": "2025-09-25",
+   "bots": 62.59,
+   "monkeys": 61.37,
+   "spy": 64.1,
+   "strategies": [
+    "quality_momentum",
+    "hold",
+    "hold"
+   ]
+  },
+  {
+   "start": "2025-10-01",
+   "end": "2025-12-26",
+   "bots": 63.81,
+   "monkeys": 60.89,
+   "spy": 62.15,
+   "strategies": [
+    "hold",
+    "momentum",
+    "hold"
+   ]
+  },
+  {
+   "start": "2026-01-01",
+   "end": "2026-03-30",
+   "bots": 61.38,
+   "monkeys": 65.91,
+   "spy": 55.76,
+   "strategies": [
+    "hold",
+    "breakout",
+    "hold"
+   ]
+  },
+  {
+   "start": "2026-04-01",
+   "end": "2026-06-26",
+   "bots": 73.51,
+   "monkeys": 67.32,
+   "spy": 66.93,
+   "strategies": [
+    "trend",
+    "hold",
+    "mean_reversion"
+   ]
+  },
+  {
+   "start": "2026-07-01",
+   "end": "2026-09-25",
+   "bots": 60.21,
+   "monkeys": 59.19,
+   "spy": 62.21,
+   "strategies": [
+    "momentum",
+    "hold",
+    "hold"
+   ]
+  }
+ ]
+}
