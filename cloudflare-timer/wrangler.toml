@@ -1,0 +1,6 @@
+name = "bot-arena-timer"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[triggers]
+crons = ["27 12 * * 1-5", "41 15,17,19 * * 1-5", "43 19 * * 1-5", "7 20 * * *"]

@@ -257,12 +257,20 @@ def score_frame(prices: pd.DataFrame, genome: dict) -> pd.DataFrame:
     if s == "council":
         # a team vote: what share of the member bots like each asset today (above 50% = majority)
         votes = None
+        strength = None
         for m in genome.get("members", []):
-            v = (score_frame(prices, m) > 0).astype(float)
+            sf = score_frame(prices, m)
+            v = (sf > 0).astype(float)
+            r = sf.rank(axis=1, pct=True)  # how strongly this member likes each asset vs the rest
             votes = v if votes is None else votes + v
+            strength = r if strength is None else strength.add(r, fill_value=0)
         if votes is None:
             return pd.DataFrame(np.nan, index=prices.index, columns=prices.columns)
-        return votes / len(genome["members"]) - 0.5 - e
+        n = len(genome["members"])
+        # ties (e.g. many assets every member likes) are broken by how strongly they like them,
+        # never by alphabet; the tie-break is far smaller than one vote
+        tie = (strength / n).fillna(0) * 0.01
+        return votes / n - 0.5 - e + tie
     if s == "hold":
         # pick the asset with the best long-run climb, then just sit on it
         raw = prices / prices.shift(lb) - 1
@@ -327,7 +335,7 @@ def decide(bot: Bot, scores, prices, cfg: dict, news_z: float | None = None, mar
             sc = scores.get(sym, np.nan)
             if sc is not None and not np.isnan(sc) and sc > 0 and not np.isnan(prices.get(sym, np.nan)):
                 ranked.append((sc, sym))
-        picks = [sym for _, sym in sorted(ranked, reverse=True)[:free]]
+        picks = [sym for _, sym in sorted(ranked, key=lambda t: t[0], reverse=True)[:free]]
     if not picks:
         return actions
     cents = lambda x: math.floor(x * 100) / 100  # round DOWN so it never spends more than it has
