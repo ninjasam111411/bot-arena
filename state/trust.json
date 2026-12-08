@@ -2,9 +2,9 @@
  "passed": false,
  "checks": [
   {
-   "name": "Practice run beats just holding the S&P 500",
-   "ok": true,
-   "detail": "$1167.99 vs $94.92 from $60 (walk-forward test not run yet)"
+   "name": "Walk-forward: beats the S&P 500 in 55%+ of unseen 3-month tests and beats random bots",
+   "ok": false,
+   "detail": "31 tests: beat S&P 500 39%, beat random bots 52%; $1 grew to $2.71 vs S&P $2.94"
   },
   {
    "name": "Practice run never fell more than 50% from its high",
@@ -14,7 +14,7 @@
   {
    "name": "20+ days of pretend trading, beating the S&P 500 (the most honest test: no hindsight)",
    "ok": false,
-   "detail": "1 of 20 days so far"
+   "detail": "2 of 20 days \u00b7 bots -0.1% vs S&P 500 +0.0%"
   }
  ]
 }
