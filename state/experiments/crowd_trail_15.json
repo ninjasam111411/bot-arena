@@ -1,0 +1,388 @@
+{
+ "run_at": "2026-12-14 16:05 UTC",
+ "quick": false,
+ "summary": {
+  "tests": 31,
+  "beat_spy_share": 0.258,
+  "beat_monkeys_share": 0.581,
+  "avg_excess_per_test": -0.0246,
+  "bots_growth": 1.454,
+  "spy_growth": 2.944,
+  "monkey_growth": 1.552
+ },
+ "windows": [
+  {
+   "start": "2019-01-01",
+   "end": "2019-03-28",
+   "bots": 61.96,
+   "monkeys": 61.15,
+   "spy": 67.69,
+   "strategies": [
+    "hold",
+    "hold",
+    "hold"
+   ]
+  },
+  {
+   "start": "2019-04-01",
+   "end": "2019-06-26",
+   "bots": 59.92,
+   "monkeys": 61.35,
+   "spy": 61.27,
+   "strategies": [
+    "hold",
+    "momentum",
+    "hold"
+   ]
+  },
+  {
+   "start": "2019-07-01",
+   "end": "2019-09-25",
+   "bots": 60.37,
+   "monkeys": 57.47,
+   "spy": 60.68,
+   "strategies": [
+    "trend",
+    "hold",
+    "hold"
+   ]
+  },
+  {
+   "start": "2019-10-01",
+   "end": "2019-12-26",
+   "bots": 63.31,
+   "monkeys": 62.33,
+   "spy": 66.4,
+   "strategies": [
+    "hold",
+    "hold",
+    "breakout"
+   ]
+  },
+  {
+   "start": "2020-01-01",
+   "end": "2020-03-27",
+   "bots": 61.61,
+   "monkeys": 58.51,
+   "spy": 47.52,
+   "strategies": [
+    "hold",
+    "mean_reversion",
+    "breakout"
+   ]
+  },
+  {
+   "start": "2020-04-01",
+   "end": "2020-06-26",
+   "bots": 60.5,
+   "monkeys": 61.23,
+   "spy": 73.46,
+   "strategies": [
+    "trend",
+    "momentum",
+    "hold"
+   ]
+  },
+  {
+   "start": "2020-07-01",
+   "end": "2020-09-25",
+   "bots": 63.28,
+   "monkeys": 61.36,
+   "spy": 63.77,
+   "strategies": [
+    "trend",
+    "quality_momentum",
+    "hold"
+   ]
+  },
+  {
+   "start": "2020-10-01",
+   "end": "2020-12-28",
+   "bots": 62.81,
+   "monkeys": 63.64,
+   "spy": 66.54,
+   "strategies": [
+    "hold",
+    "hold",
+    "hold"
+   ]
+  },
+  {
+   "start": "2021-01-01",
+   "end": "2021-03-30",
+   "bots": 58.94,
+   "monkeys": 76.56,
+   "spy": 63.55,
+   "strategies": [
+    "mean_reversion",
+    "hold",
+    "forecaster"
+   ]
+  },
+  {
+   "start": "2021-04-01",
+   "end": "2021-06-28",
+   "bots": 63.1,
+   "monkeys": 60.17,
+   "spy": 64.23,
+   "strategies": [
+    "hold",
+    "hold",
+    "trend"
+   ]
+  },
+  {
+   "start": "2021-07-01",
+   "end": "2021-09-27",
+   "bots": 62.38,
+   "monkeys": 60.13,
+   "spy": 61.9,
+   "strategies": [
+    "hold",
+    "hold",
+    "momentum"
+   ]
+  },
+  {
+   "start": "2021-10-01",
+   "end": "2021-12-28",
+   "bots": 60.91,
+   "monkeys": 60.54,
+   "spy": 66.12,
+   "strategies": [
+    "momentum",
+    "quality_momentum",
+    "trend"
+   ]
+  },
+  {
+   "start": "2022-01-03",
+   "end": "2022-03-30",
+   "bots": 58.1,
+   "monkeys": 57.07,
+   "spy": 57.79,
+   "strategies": [
+    "momentum",
+    "trend",
+    "hold"
+   ]
+  },
+  {
+   "start": "2022-04-01",
+   "end": "2022-06-28",
+   "bots": 52.95,
+   "monkeys": 57.88,
+   "spy": 50.64,
+   "strategies": [
+    "hold",
+    "momentum",
+    "hold"
+   ]
+  },
+  {
+   "start": "2022-07-01",
+   "end": "2022-09-27",
+   "bots": 58.28,
+   "monkeys": 58.12,
+   "spy": 57.42,
+   "strategies": [
+    "trend",
+    "hold",
+    "hold"
+   ]
+  },
+  {
+   "start": "2022-10-03",
+   "end": "2022-12-28",
+   "bots": 60.84,
+   "monkeys": 59.13,
+   "spy": 61.93,
+   "strategies": [
+    "trend",
+    "hold",
+    "mean_reversion"
+   ]
+  },
+  {
+   "start": "2023-01-02",
+   "end": "2023-03-29",
+   "bots": 59.98,
+   "monkeys": 58.66,
+   "spy": 63.21,
+   "strategies": [
+    "quality_momentum",
+    "hold",
+    "hold"
+   ]
+  },
+  {
+   "start": "2023-04-03",
+   "end": "2023-06-28",
+   "bots": 62.41,
+   "monkeys": 61.09,
+   "spy": 63.95,
+   "strategies": [
+    "hold",
+    "momentum",
+    "hold"
+   ]
+  },
+  {
+   "start": "2023-07-03",
+   "end": "2023-09-27",
+   "bots": 57.09,
+   "monkeys": 58.84,
+   "spy": 57.8,
+   "strategies": [
+    "forecaster",
+    "trend",
+    "mean_reversion"
+   ]
+  },
+  {
+   "start": "2023-10-02",
+   "end": "2023-12-27",
+   "bots": 63.56,
+   "monkeys": 62.07,
+   "spy": 67.18,
+   "strategies": [
+    "hold",
+    "hold",
+    "mean_reversion"
+   ]
+  },
+  {
+   "start": "2024-01-01",
+   "end": "2024-03-27",
+   "bots": 60.38,
+   "monkeys": 64.23,
+   "spy": 66.25,
+   "strategies": [
+    "momentum",
+    "hold",
+    "forecaster"
+   ]
+  },
+  {
+   "start": "2024-04-01",
+   "end": "2024-06-26",
+   "bots": 57.92,
+   "monkeys": 57.93,
+   "spy": 62.89,
+   "strategies": [
+    "trend",
+    "hold",
+    "hold"
+   ]
+  },
+  {
+   "start": "2024-07-01",
+   "end": "2024-09-25",
+   "bots": 60.63,
+   "monkeys": 60.44,
+   "spy": 62.91,
+   "strategies": [
+    "hold",
+    "hold",
+    "hold"
+   ]
+  },
+  {
+   "start": "2024-10-01",
+   "end": "2024-12-26",
+   "bots": 63.64,
+   "monkeys": 60.93,
+   "spy": 63.67,
+   "strategies": [
+    "hold",
+    "breakout",
+    "hold"
+   ]
+  },
+  {
+   "start": "2025-01-01",
+   "end": "2025-03-28",
+   "bots": 55.54,
+   "monkeys": 59.49,
+   "spy": 57.06,
+   "strategies": [
+    "hold",
+    "hold",
+    "mean_reversion"
+   ]
+  },
+  {
+   "start": "2025-04-01",
+   "end": "2025-06-26",
+   "bots": 58.68,
+   "monkeys": 60.44,
+   "spy": 65.64,
+   "strategies": [
+    "mean_reversion",
+    "mean_reversion",
+    "hold"
+   ]
+  },
+  {
+   "start": "2025-07-01",
+   "end": "2025-09-25",
+   "bots": 60.77,
+   "monkeys": 61.19,
+   "spy": 64.1,
+   "strategies": [
+    "hold",
+    "quality_momentum",
+    "hold"
+   ]
+  },
+  {
+   "start": "2025-10-01",
+   "end": "2025-12-26",
+   "bots": 63.95,
+   "monkeys": 60.88,
+   "spy": 62.15,
+   "strategies": [
+    "momentum",
+    "trend",
+    "momentum"
+   ]
+  },
+  {
+   "start": "2026-01-01",
+   "end": "2026-03-30",
+   "bots": 58.59,
+   "monkeys": 64.64,
+   "spy": 55.76,
+   "strategies": [
+    "hold",
+    "hold",
+    "hold"
+   ]
+  },
+  {
+   "start": "2026-04-01",
+   "end": "2026-06-26",
+   "bots": 79.23,
+   "monkeys": 62.93,
+   "spy": 66.93,
+   "strategies": [
+    "trend",
+    "hold",
+    "momentum"
+   ]
+  },
+  {
+   "start": "2026-07-01",
+   "end": "2026-09-25",
+   "bots": 55.23,
+   "monkeys": 58.86,
+   "spy": 62.21,
+   "strategies": [
+    "hold",
+    "quality_momentum",
+    "breakout"
+   ]
+  }
+ ],
+ "variant": "{\"no_crowding\": true, \"trailing_stop\": 0.15}"
+}
