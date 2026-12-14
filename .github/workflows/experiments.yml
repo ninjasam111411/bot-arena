@@ -1,0 +1,49 @@
+name: 9 - Rule experiments (fair side-by-side tests)
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/run-experiments"]   # edit this file to start the experiments
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: baseline
+            variant: '{}'
+          - name: no_crowding
+            variant: '{"no_crowding": true}'
+          - name: trail_10
+            variant: '{"trailing_stop": 0.10}'
+          - name: trail_15
+            variant: '{"trailing_stop": 0.15}'
+          - name: stop_cap_12
+            variant: '{"max_stop_loss": 0.12}'
+          - name: crowd_trail_15
+            variant: '{"no_crowding": true, "trailing_stop": 0.15}'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Walk-forward with this rule
+        env:
+          VARIANT: ${{ matrix.variant }}
+          EXP_NAME: ${{ matrix.name }}
+        run: python -u walkforward.py 2>&1 | grep -v Warning | tail -40
+      - name: Save
+        run: |
+          git config user.name "bot-arena"
+          git config user.email "bot-arena@users.noreply.github.com"
+          git add state/experiments/ || true
+          git commit -m "Experiment ${{ matrix.name }}" || exit 0
+          for i in 1 2 3 4 5 6; do git pull --rebase --autostash -X theirs && git push && break; sleep $((RANDOM % 20 + 5)); done

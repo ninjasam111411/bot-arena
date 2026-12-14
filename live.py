@@ -179,7 +179,8 @@ def main():
         for pos in b.positions:
             pos["days"] += 1
         scores = {k: float(v) for k, v in score_frame(hist, b.genome).iloc[-1].items()}
-        for act in decide(b, scores, latest, cfg, news_z, market_ok, vols=vols, fear=vix):
+        taken = {p["symbol"] for o in bots if o is not b and o.alive for p in o.positions}
+        for act in decide(b, scores, latest, cfg, news_z, market_ok, vols=vols, fear=vix, taken=taken):
             if not broker.can_trade(act[1]):
                 continue
             try:

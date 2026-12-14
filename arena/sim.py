@@ -206,8 +206,9 @@ def run_bots(bots: list[Bot], prices: pd.DataFrame, cache: ScoreCache, cfg: dict
             if not b.alive:
                 continue
             sc = RowView(cache.get(b.genome)[t], idx, cols)
+            taken = {p["symbol"] for o in bots if o is not b and o.alive for p in o.positions} if cfg.get("no_crowding") else None
             for act in decide(b, sc, today, cfg, None if news is None else news[t], bool(cache.weather[t]),
-                              vols=RowView(cache.vol[t], idx, cols), fear=float(cache.vix[t])):
+                              vols=RowView(cache.vol[t], idx, cols), fear=float(cache.vix[t]), taken=taken):
                 if not np.isnan(fill.get(act[1], np.nan)):
                     apply_fill(b, act, fill[act[1]], d_next, cfg)
             for pos in b.positions:
@@ -274,8 +275,9 @@ def _run_group(genomes, prices, cache, cfg, s, e, news):
             if not b.alive:
                 continue
             sc = RowView(cache.get(b.genome)[t], idx, cols)
+            taken = {p["symbol"] for o in bots if o is not b and o.alive for p in o.positions} if cfg.get("no_crowding") else None
             for act in decide(b, sc, today, cfg, None if news is None else news[t], bool(cache.weather[t]),
-                              vols=RowView(cache.vol[t], idx, cols), fear=float(cache.vix[t])):
+                              vols=RowView(cache.vol[t], idx, cols), fear=float(cache.vix[t]), taken=taken):
                 if not np.isnan(fill.get(act[1], np.nan)):
                     apply_fill(b, act, fill[act[1]], "", cfg)
             for pos in b.positions:

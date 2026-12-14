@@ -299,6 +299,11 @@ def _exit_reason(bot: Bot, pos: dict, scores, prices, cfg, stormy: bool):
     stop = min(g["stop_loss"], cfg.get("max_stop_loss", 0.25))  # hard cap: no bot rides a loss past 25%
     if change <= -stop or stormy:  # safety exits always work
         return True
+    trail = cfg.get("trailing_stop", 0)
+    if trail:  # sell if it falls this far from its best price since we bought it
+        pos["peak"] = max(pos.get("peak", pos["entry_price"]), p)
+        if p <= pos["peak"] * (1 - trail):
+            return True
     if pos["days"] < g.get("hold_min", 1):  # patience: fewer trades = fewer fees
         return False
     if g["strategy"] == "hold":  # patient: only a huge win ends it
@@ -308,7 +313,7 @@ def _exit_reason(bot: Bot, pos: dict, scores, prices, cfg, stormy: bool):
 
 
 def decide(bot: Bot, scores, prices, cfg: dict, news_z: float | None = None, market_ok: bool | None = None,
-           vols=None, fear: float | None = None):
+           vols=None, fear: float | None = None, taken: set | None = None):
     """Today's actions for one bot: a list of ('sell', symbol) and ('buy', symbol, dollars).
 
     The bot can hold up to `slots` things at once (its DNA decides, 1-5).
@@ -326,6 +331,8 @@ def decide(bot: Bot, scores, prices, cfg: dict, news_z: float | None = None, mar
     if free <= 0:
         return actions
     held = {p["symbol"] for p in bot.positions}
+    if taken and cfg.get("no_crowding"):  # don't pile into what a teammate already owns
+        held = held | taken
     candidates = [c for c in (list(scores.keys()) if cfg.get("scan_all") else g["assets"]) if c not in held]
     if hasattr(scores, "top_of"):  # fast path used by the simulator
         picks = scores.top_of(candidates, prices, free)

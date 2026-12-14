@@ -15,6 +15,7 @@ Point-in-time S&P 500 membership is used throughout, so no picking future winner
 import argparse
 import copy
 import json
+import os
 import random
 import time
 from datetime import datetime, timezone
@@ -50,6 +51,9 @@ def main():
     cfg = json.loads((ROOT / "config.json").read_text())
     from arena import universe as _uni
     cfg = _uni.resolve(cfg)
+    if os.environ.get("VARIANT"):  # e.g. VARIANT='{"no_crowding": true}' to test a rule change
+        cfg.update(json.loads(os.environ["VARIANT"]))
+        print("Testing variant:", os.environ["VARIANT"])
     prices = load_prices() if args.offline else download_prices(cfg)
     if args.offline:  # use every column we have prices for
         cfg = dict(cfg, base_universe=cfg.get("base_universe", cfg["universe"]), universe=list(prices.columns))
@@ -101,7 +105,12 @@ def main():
                "spy_growth": round(spy_growth, 3), "monkey_growth": round(monkey_growth, 3)}
     out = {"run_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "quick": args.quick,
            "summary": summary, "windows": windows}
-    if not args.quick:
+    if os.environ.get("EXP_NAME"):  # rule experiment: save separately, never replace the official result
+        out["variant"] = os.environ.get("VARIANT", "{}")
+        exp = ROOT / "state" / "experiments" / f"{os.environ['EXP_NAME']}.json"
+        exp.parent.mkdir(parents=True, exist_ok=True)
+        exp.write_text(json.dumps(out, indent=1))
+    elif not args.quick:
         OUT.write_text(json.dumps(out, indent=1))
     print("\nSUMMARY")
     print(f"  {n} unseen 3-month tests")
