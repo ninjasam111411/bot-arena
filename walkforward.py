@@ -78,6 +78,11 @@ def main():
                     select_start=str((T - pd.DateOffset(years=1)).date()))
         ordered, _ = train(wcfg, prices.loc[: prices.index[s - 1]], log=lambda *_: None)
         top = [g for _, g in ordered[: cfg["starting_bots"]]]
+        fixed = cfg.get("fixed_bots") or []  # research bots take the last seats on the team
+        if fixed:
+            from arena.engine import research_bots
+            rb = research_bots(list(prices.columns))
+            top = top[: max(0, len(top) - len(fixed))] + [copy.deepcopy(rb[n]) for n in fixed]
         rng = random.Random(k)
         bots_total = play(top, prices, full_cache, cfg, s, e, rng)
         monkeys = [play([random_genome(rng, cfg["universe"]) for _ in range(cfg["starting_bots"])],

@@ -105,6 +105,24 @@ def index_holders() -> list[dict]:
     return out
 
 
+def research_bots(universe: list[str]) -> dict:
+    """Bots built from well-studied, published ideas with FIXED settings (not tuned on our data,
+    so they can't be overfit by our own searching).
+    - gem: Antonacci's Global Equities Momentum (dual momentum): if US stocks rose over 12 months,
+      hold whichever of US / international stocks rose more; otherwise hold bonds. Checked monthly.
+    - trend_ensemble: trend-following averaged over 1, 3, 6 and 12 months (AQR's "century of
+      evidence" style) instead of one tuned lookback; holds the 3 strongest uptrends."""
+    base = {"lookback": 252, "lookback2": 21, "entry": 0.0, "stop_loss": 0.6, "take_profit": 99.0, "risk": 1.0,
+            "hold_max": 100000, "news_mode": "off", "news_threshold": 0.5, "reproduce_at": 60.0,
+            "hold_min": 21, "weather": "off", "protected": True}
+    etfs = [a for a in ["SPY", "QQQ", "DIA", "IWM", "EFA", "EEM", "GLD", "SLV", "IEF", "TLT", "XLE", "XLF", "XLK",
+                        "XLV", "XLP", "XLU", "XLY", "VNQ"] if a in universe]
+    return {
+        "gem": dict(base, strategy="gem", assets=["SPY", "EFA", "IEF"], slots=1),
+        "trend_ensemble": dict(base, strategy="trend_ensemble", assets=etfs, slots=3, sizing="risk"),
+    }
+
+
 def mutate(genome: dict, rng: random.Random, universe: list[str], strength: float = 0.25,
            structural: bool = True) -> dict:
     """structural=False keeps the strategy and asset list (only fine-tunes numbers):
@@ -254,6 +272,23 @@ def score_frame(prices: pd.DataFrame, genome: dict) -> pd.DataFrame:
         f = f.reindex(columns=prices.columns)
         f = f.reindex(f.index.union(prices.index)).ffill(limit=6).reindex(prices.index)
         return f - e / 5
+    if s == "gem":
+        out = pd.DataFrame(np.nan, index=prices.index, columns=prices.columns)
+        if not all(c in prices for c in ("SPY", "EFA", "IEF")):
+            return out
+        r = prices[["SPY", "EFA", "IEF"]] / prices[["SPY", "EFA", "IEF"]].shift(252) - 1
+        stocks_up = r["SPY"] > 0
+        us_best = r["SPY"] >= r["EFA"]
+        out[["SPY", "EFA", "IEF"]] = -1.0
+        out.loc[stocks_up & us_best, "SPY"] = 1.0
+        out.loc[stocks_up & ~us_best, "EFA"] = 1.0
+        out.loc[~stocks_up & r["SPY"].notna(), "IEF"] = 1.0
+        return out
+    if s == "trend_ensemble":
+        votes = sum(np.sign(prices / prices.shift(L) - 1) for L in (21, 63, 126, 252)) / 4
+        mom12_1 = prices.shift(21) / prices.shift(252) - 1  # classic 12-month momentum skipping the last month
+        tie = mom12_1.rank(axis=1, pct=True) * 0.01
+        return votes - 0.49 + tie - e
     if s == "council":
         # a team vote: what share of the member bots like each asset today (above 50% = majority)
         votes = None

@@ -16,18 +16,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: baseline
-            variant: '{}'
-          - name: no_crowding
-            variant: '{"no_crowding": true}'
-          - name: trail_10
-            variant: '{"trailing_stop": 0.10}'
-          - name: trail_15
-            variant: '{"trailing_stop": 0.15}'
-          - name: stop_cap_12
-            variant: '{"max_stop_loss": 0.12}'
-          - name: crowd_trail_15
-            variant: '{"no_crowding": true, "trailing_stop": 0.15}'
+          - name: r_gem
+            variant: '{"fixed_bots": ["gem"]}'
+          - name: r_trend_ensemble
+            variant: '{"fixed_bots": ["trend_ensemble"]}'
+          - name: r_both
+            variant: '{"fixed_bots": ["gem", "trend_ensemble"]}'
+          - name: r_both_trail15
+            variant: '{"fixed_bots": ["gem", "trend_ensemble"], "trailing_stop": 0.15}'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
