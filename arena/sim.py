@@ -312,6 +312,7 @@ def survival_scores(genomes, prices, cache, cfg, rounds, w, lo, hi, rng, news=No
     random stretch of time). Score = average survival. This trains exactly for
     the real goal: don't be the worst at the end of the month."""
     totals = [0.0] * len(genomes)
+    per = [[] for _ in genomes]  # every round's score, for the "robust" option
     idx = list(range(len(genomes)))
     for _ in range(rounds):
         rng.shuffle(idx)
@@ -323,6 +324,12 @@ def survival_scores(genomes, prices, cache, cfg, rounds, w, lo, hi, rng, news=No
             res = _run_group([genomes[i] for i in gidx], prices, cache, cfg, s, s + w, news)
             for i, r in zip(gidx, res):
                 totals[i] += r
+                per[i].append(r)
+    q = cfg.get("robust_fitness")
+    if q:  # judge each bot by a bad-but-typical round (e.g. 25th percentile), not its average:
+        # rewards bots that do OK in most periods over bots that got lucky in a few
+        return [float(np.percentile(p, 100 * q)) * 0.5 + (t / rounds) * 0.5 if p else 0.0
+                for p, t in zip(per, totals)]
     return [t / rounds for t in totals]
 
 

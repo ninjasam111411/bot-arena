@@ -1,0 +1,57 @@
+# Bot Arena — Lab Notebook
+
+Every experiment goes here: what we tried, why, the rule for "it worked" (written BEFORE the result),
+and what happened — wins and failures. Nothing is deleted or rewritten after the fact.
+
+## House rules (pre-registration)
+
+1. Write the hypothesis and the pass rule before running the test.
+2. The test is the walk-forward: 31 unseen 3-month stretches since 2019, same seeds as the baseline,
+   real trading costs, point-in-time S&P 500 membership, plus random "monkey" teams.
+3. A change is switched on only if it beats the baseline on BOTH total growth and the share of
+   stretches that beat the S&P 500, AND is better than baseline in most stretches (not one lucky one).
+4. Every result is logged, including failures. Many tries means some will look good by luck,
+   so a single small win is not trusted.
+
+## Baseline (Dec 7 / Dec 14, 2026)
+
+| Test | $1 becomes | Beat S&P 500 | Beat monkeys |
+|---|---|---|---|
+| Today's rules (evolved team) | $2.77 | 39% | 65% |
+| Just holding the S&P 500 | $2.94 | — | — |
+
+## Experiment 1 — safety rules (Dec 14)
+Hypothesis: selling losers faster / spreading bets helps. Pass rule: house rule 3.
+
+| Variant | $1 becomes | Beat S&P | Verdict |
+|---|---|---|---|
+| Trailing stop 15% | $3.12 | 35% | FAIL: gain came mostly from one stretch (2021); worse in 2025–26 |
+| Tighter stop 12% | $2.54 | 39% | FAIL |
+| No crowding | $2.22 | 39% | FAIL |
+| Trailing stop 10% | $1.58 | 26% | FAIL |
+| No crowding + trail 15% | $1.45 | 26% | FAIL |
+
+Lesson: quick exits mostly sell right before the bounce.
+
+## Experiment 2 — research bots with fixed published settings (Dec 14)
+Hypothesis: well-studied rules (Antonacci dual momentum; AQR-style multi-horizon trend) added to the
+team help, and can't be overfit by our search. Pass rule: house rule 3.
+
+| Variant | $1 becomes | Beat S&P | Verdict |
+|---|---|---|---|
+| + trend ensemble | $2.29 | 32% | FAIL |
+| + both research bots | $2.32 | 35% | FAIL |
+| + dual momentum (GEM) | $1.97 | 32% | FAIL |
+| + both + trail 15% | $1.55 | 23% | FAIL |
+
+Lesson: in this short-window, monthly-firing arena, even published strategies trail the index.
+
+## Experiment 3 — robust training score (Dec 19) — PRE-REGISTERED, results pending
+Hypothesis: evolution picks lucky bots because it scores them on their *average* round. Research on
+robust genetic programming (scoring on random segments, rewarding consistency) suggests judging each
+bot partly by a bad-but-typical round (10th or 25th percentile) finds bots that generalize better.
+Pass rule: house rule 3, compared against the Dec 14 baseline.
+
+Variants: robust_q25, robust_q10, robust_q25 + trend ensemble.
+
+Results: _(to be filled in when the run finishes — pass or fail)_

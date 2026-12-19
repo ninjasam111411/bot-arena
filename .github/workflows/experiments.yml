@@ -16,14 +16,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: r_gem
-            variant: '{"fixed_bots": ["gem"]}'
-          - name: r_trend_ensemble
-            variant: '{"fixed_bots": ["trend_ensemble"]}'
-          - name: r_both
-            variant: '{"fixed_bots": ["gem", "trend_ensemble"]}'
-          - name: r_both_trail15
-            variant: '{"fixed_bots": ["gem", "trend_ensemble"], "trailing_stop": 0.15}'
+          - name: robust_q25
+            variant: '{"robust_fitness": 0.25}'
+          - name: robust_q10
+            variant: '{"robust_fitness": 0.10}'
+          - name: robust_q25_index
+            variant: '{"robust_fitness": 0.25, "fixed_bots": ["trend_ensemble"]}'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
