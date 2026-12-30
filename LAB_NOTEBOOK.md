@@ -68,7 +68,7 @@ $2.65 for the baseline and $2.63 for the S&P 500. The cause of the jump was not 
 luck is a real possibility, and it still trailed the S&P 500 in 18 of 31 stretches.
 Next step: repeat with different random seeds before trusting it.
 
-## Experiment 4 — is the promising version real or lucky? (Dec 30) — PRE-REGISTERED, results pending
+## Experiment 4 — is the promising version real or lucky? (Dec 30) — PRE-REGISTERED, result: FAIL
 Hypothesis: robust_q25 + trend ensemble really is better than today's rules, not just a lucky run.
 Test: repeat the full walk-forward with 5 new random seeds for BOTH today's rules and the new version
 (10 runs). The history is the same, so this checks luck in the training, not luck in the market.
@@ -81,4 +81,20 @@ Pass rule (all four needed, medians across the 5 seeds, computed by compare_seed
 
 If it passes it joins PAPER trading only. The real-money trust test is unchanged.
 
-Results: _(pending)_
+Results (all 10 runs finished Dec 30). Medians across 5 seeds, S&P 500 = $2.94:
+
+| | $1 becomes | Without luckiest stretch | S&P without that stretch | Beat S&P |
+|---|---|---|---|---|
+| Today's rules | $2.56 | $1.97 | $2.78 | 35.5% |
+| New version | $3.44 | $2.49 | $2.78 | 38.7% |
+
+Range by seed: today's rules $1.84-$3.35, new version $1.64-$6.03.
+
+1. Growth beats baseline and S&P: PASS
+2. Still true without the luckiest stretch: FAIL (beats baseline, loses to the S&P 500)
+3. Beats S&P in more stretches than baseline: PASS
+4. Beats same-seed baseline in 4+ of 5 seeds: PASS (4 of 5)
+
+Verdict: FAIL (all four were needed). Nothing switched on. The original $8.49 was not reproduced by any
+seed. The new version looks better than today's rules, but its edge over the S&P 500 depends on one
+lucky stretch per run.
