@@ -15,12 +15,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        seed: [10000, 20000, 30000, 40000, 50000]
+        arm: [base, robust_trend]
         include:
-          - name: robust_q25
-            variant: '{"robust_fitness": 0.25}'
-          - name: robust_q10
-            variant: '{"robust_fitness": 0.10}'
-          - name: robust_q25_index
+          - arm: base
+            variant: '{}'
+          - arm: robust_trend
             variant: '{"robust_fitness": 0.25, "fixed_bots": ["trend_ensemble"]}'
     steps:
       - uses: actions/checkout@v4
@@ -32,12 +32,13 @@ jobs:
       - name: Walk-forward with this rule
         env:
           VARIANT: ${{ matrix.variant }}
-          EXP_NAME: ${{ matrix.name }}
+          EXP_NAME: e4_${{ matrix.arm }}_${{ matrix.seed }}
+          SEED_SHIFT: ${{ matrix.seed }}
         run: python -u walkforward.py 2>&1 | grep -v Warning | tail -40
       - name: Save
         run: |
           git config user.name "bot-arena"
           git config user.email "bot-arena@users.noreply.github.com"
           git add state/experiments/ || true
-          git commit -m "Experiment ${{ matrix.name }}" || exit 0
-          for i in 1 2 3 4 5 6; do git pull --rebase --autostash -X theirs && git push && break; sleep $((RANDOM % 20 + 5)); done
+          git commit -m "Experiment 4 ${{ matrix.arm }} seed ${{ matrix.seed }}" || exit 0
+          for i in 1 2 3 4 5 6 7 8 9 10; do git pull --rebase --autostash -X theirs && git push && break; sleep $((RANDOM % 20 + 5)); done

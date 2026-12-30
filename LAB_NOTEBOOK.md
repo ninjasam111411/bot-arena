@@ -67,3 +67,18 @@ $2.65 for the baseline and $2.63 for the S&P 500. The cause of the jump was not 
 6x in that period, so a crypto holding is the likely reason). It is also the best of 12 variants tried, so
 luck is a real possibility, and it still trailed the S&P 500 in 18 of 31 stretches.
 Next step: repeat with different random seeds before trusting it.
+
+## Experiment 4 — is the promising version real or lucky? (Dec 30) — PRE-REGISTERED, results pending
+Hypothesis: robust_q25 + trend ensemble really is better than today's rules, not just a lucky run.
+Test: repeat the full walk-forward with 5 new random seeds for BOTH today's rules and the new version
+(10 runs). The history is the same, so this checks luck in the training, not luck in the market.
+
+Pass rule (all four needed, medians across the 5 seeds, computed by compare_seeds.py):
+1. Growth beats both the baseline and the S&P 500.
+2. Still true after removing each run's single luckiest stretch.
+3. Beats the S&P 500 in a larger share of stretches than the baseline does.
+4. Beats the same-seed baseline in at least 4 of 5 seeds.
+
+If it passes it joins PAPER trading only. The real-money trust test is unchanged.
+
+Results: _(pending)_

@@ -67,13 +67,14 @@ def main():
     if args.quick:
         starts = starts[::6][:4]
     windows = []
+    seed_shift = int(os.environ.get("SEED_SHIFT", "0"))  # repeat the whole test with different luck
     t0 = time.time()
     for k, T in enumerate(starts):
         s = int(prices.index.searchsorted(T))
         e = min(s + test_days, len(prices))
         if e - s < 20:
             continue
-        wcfg = dict(cfg, training=dict(tr, seed=1000 + k),
+        wcfg = dict(cfg, training=dict(tr, seed=1000 + k + seed_shift),
                     train_end=str((prices.index[s - 1]).date()),
                     select_start=str((T - pd.DateOffset(years=1)).date()))
         ordered, _ = train(wcfg, prices.loc[: prices.index[s - 1]], log=lambda *_: None)
@@ -83,14 +84,14 @@ def main():
             from arena.engine import research_bots
             rb = research_bots(list(prices.columns))
             top = top[: max(0, len(top) - len(fixed))] + [copy.deepcopy(rb[n]) for n in fixed]
-        rng = random.Random(k)
+        rng = random.Random(k + seed_shift)
         bots_total = play(top, prices, full_cache, cfg, s, e, rng)
         monkeys = [play([random_genome(rng, cfg["universe"]) for _ in range(cfg["starting_bots"])],
                         prices, full_cache, cfg, s, e, rng) for _ in range(args.monkeys)]
         spy = float(prices["SPY"].iloc[e - 1] / prices["SPY"].iloc[s]) * money_in
         w = {"start": str(prices.index[s].date()), "end": str(prices.index[e - 1].date()),
              "bots": round(bots_total, 2), "monkeys": round(float(np.median(monkeys)), 2), "spy": round(spy, 2),
-             "strategies": [g["strategy"] for g in top]}
+             "strategies": [g["strategy"] for g in top], "genomes": top}
         windows.append(w)
         print(f"{w['start']} -> {w['end']}: bots ${w['bots']:.2f}  monkeys ${w['monkeys']:.2f}  S&P ${w['spy']:.2f}  "
               f"({', '.join(w['strategies'])})  [{time.time() - t0:.0f}s]", flush=True)
@@ -112,6 +113,7 @@ def main():
            "summary": summary, "windows": windows}
     if os.environ.get("EXP_NAME"):  # rule experiment: save separately, never replace the official result
         out["variant"] = os.environ.get("VARIANT", "{}")
+        out["seed_shift"] = seed_shift
         exp = ROOT / "state" / "experiments" / f"{os.environ['EXP_NAME']}.json"
         exp.parent.mkdir(parents=True, exist_ok=True)
         exp.write_text(json.dumps(out, indent=1))
