@@ -54,4 +54,16 @@ Pass rule: house rule 3, compared against the Dec 14 baseline.
 
 Variants: robust_q25, robust_q10, robust_q25 + trend ensemble.
 
-Results: _(to be filled in when the run finishes — pass or fail)_
+Results (run finished Dec 19-20; written up late, Dec 30):
+
+| Variant | $1 becomes | Beat S&P | Better than baseline | Verdict |
+|---|---|---|---|---|
+| robust_q25 | $2.03 | 26% | 15 of 31 | FAIL |
+| robust_q10 | $2.09 | 29% | 14 of 31 | FAIL |
+| robust_q25 + trend ensemble | $8.49 | 42% | 19 of 31 | UNCONFIRMED: meets the numbers, not switched on |
+
+Why unconfirmed: one stretch (Oct-Dec 2023) went $60 -> $159. Without that stretch it is $3.20, against
+$2.65 for the baseline and $2.63 for the S&P 500. The cause of the jump was not traced (SOL rose about
+6x in that period, so a crypto holding is the likely reason). It is also the best of 12 variants tried, so
+luck is a real possibility, and it still trailed the S&P 500 in 18 of 31 stretches.
+Next step: repeat with different random seeds before trusting it.
