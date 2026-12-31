@@ -15,6 +15,7 @@ import pandas as pd
 
 from arena import report
 from arena.engine import Bot, apply_fill, check_death, decide, monthly_cycle, score_frame
+from arena.market import is_market_day, now_et
 from arena.news import collect, news_signal
 
 ROOT = Path(__file__).resolve().parent
@@ -39,7 +40,7 @@ class DryRun:
         self.prices = prices
 
     def can_trade(self, sym):
-        return is_crypto(sym) or not is_weekend()  # stock market is closed on weekends
+        return is_crypto(sym) or is_market_day()  # stock market is closed on weekends and holidays
 
     def buy(self, sym, dollars):
         p = self.prices[sym]
@@ -113,21 +114,63 @@ def is_weekend() -> bool:
     return pd.Timestamp.now(tz="America/New_York").day_of_week >= 5
 
 
-def fetch_prices(universe):
-    """Weekday history (what the bots trained on). On weekends, today's crypto
-    prices are added as an extra row; stock prices stay at Friday's close."""
+def fetch_prices(universe, wait=60):
+    """Returns (prices, stocks_ok). Weekday history (what the bots trained on); on weekends today's
+    crypto prices are added as an extra row and stocks stay at Friday's close.
+
+    stocks_ok is False when stocks can't fairly be traded right now: market closed today, not open
+    yet, or Yahoo hasn't published today's prices. (In Dec 2026 it was sometimes hours late, and the
+    bots silently used yesterday's prices.)"""
     import yfinance as yf
-    full = yf.download(universe, period="400d", auto_adjust=True, progress=False)["Close"]
-    full = full.reindex(columns=universe).dropna(axis=1, how="all")
-    universe = list(full.columns)
+    now = now_et()
+    today = now.normalize().tz_localize(None)
+    want = is_market_day(now.date()) and now.hour >= 10
+    for attempt in range(4):
+        full = yf.download(universe, period="400d", auto_adjust=True, progress=False)["Close"]
+        full = full.reindex(columns=universe).dropna(axis=1, how="all")
+        full = full[full.index <= today]  # after 7pm ET crypto already has a row for tomorrow
+        if not want or _has_today(full, today):
+            break
+        print(f"Today's stock prices are not out yet (try {attempt + 1})")
+        if attempt < 3:
+            time.sleep(wait)
+    if want and not _has_today(full, today):  # second source: the last hourly price of today
+        try:
+            h = yf.download(list(full.columns), period="1d", interval="1h", auto_adjust=True, progress=False)["Close"]
+            h = h[h.index.tz_convert("America/New_York").date == now.date()].ffill()
+            if len(h):
+                if today not in full.index:
+                    full.loc[today] = np.nan
+                full.loc[today] = full.loc[today].fillna(h.iloc[-1])
+        except Exception as e:
+            print(f"Hourly backup prices failed: {e}")
+    stocks_ok = want and _has_today(full, today)
     df = full[full.index.day_of_week < 5].ffill(limit=3)
     if is_weekend() and len(full) and full.index[-1].day_of_week >= 5:
         row = df.iloc[-1].copy()
-        for c in universe:
+        for c in full.columns:
             if c.endswith("-USD") and not np.isnan(full[c].iloc[-1]):
                 row[c] = full[c].iloc[-1]
         df.loc[full.index[-1]] = row
-    return df
+    return df, stocks_ok
+
+
+def _has_today(full, today) -> bool:
+    """True when today's row has real prices for nearly every stock, SPY included."""
+    if today not in full.index or "SPY" not in full:
+        return False
+    row = full.loc[today, [c for c in full.columns if not is_crypto(c)]]
+    return bool(row.notna().mean() > 0.9 and row["SPY"] == row["SPY"])
+
+
+def spy_dividends_since(day: str) -> float | None:
+    try:
+        import yfinance as yf
+        d = yf.Ticker("SPY").dividends
+        return float(d[[t.strftime("%Y-%m-%d") > day for t in d.index]].sum())
+    except Exception as e:
+        print(f"SPY dividends skipped: {e}")
+        return None
 
 
 def main():
@@ -137,7 +180,8 @@ def main():
     cfg = json.loads((ROOT / "config.json").read_text())
     state = json.loads(STATE.read_text())
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    if state.get("last_run") == today and not os.environ.get("FORCE_RUN"):
+    rerun = state.get("last_run") == today
+    if rerun and not state.get("needs_rerun") and not os.environ.get("FORCE_RUN"):
         print("Already ran today.")
         return
 
@@ -146,7 +190,9 @@ def main():
     from arena import trust, universe
     cfg = universe.resolve(cfg)
     print(f"Market: {len(cfg['universe'])} assets")
-    hist = fetch_prices(cfg["universe"])
+    hist, stocks_ok = fetch_prices(cfg["universe"])
+    if not stocks_ok and is_market_day():
+        log("Today's stock prices were not ready - only crypto can trade this run")
     try:  # top up the last few days of news mood (needs NYT_API_KEY)
         collect(str(hist.index[-90].date()), max_calls=15, newest_first=True)
     except Exception as e:
@@ -171,17 +217,18 @@ def main():
         mode = "dryrun"
     broker = pick_broker(mode, latest, log)
     state["mode"] = broker.name
+    can_trade = lambda sym: broker.can_trade(sym) and (is_crypto(sym) or stocks_ok)
     bots = [Bot.from_dict(b) for b in state["bots"]]
 
     for b in bots:
         if not b.alive:
             continue
         for pos in b.positions:
-            pos["days"] += 1
+            pos["days"] += 0 if rerun else 1
         scores = {k: float(v) for k, v in score_frame(hist, b.genome).iloc[-1].items()}
         taken = {p["symbol"] for o in bots if o is not b and o.alive for p in o.positions}
         for act in decide(b, scores, latest, cfg, news_z, market_ok, vols=vols, fear=vix, taken=taken):
-            if not broker.can_trade(act[1]):
+            if not can_trade(act[1]):
                 continue
             try:
                 if act[0] == "buy":
@@ -198,7 +245,7 @@ def main():
                 log(f"{b.id} order for {act[1]} failed: {e}")
         if check_death(b, latest, today, cfg):
             for pos in list(b.positions):
-                if broker.can_trade(pos["symbol"]):
+                if can_trade(pos["symbol"]):
                     try:
                         apply_fill(b, ("sell", pos["symbol"]), broker.sell(pos["symbol"], pos["qty"]), today, cfg)
                     except Exception:
@@ -206,13 +253,13 @@ def main():
             state["pool"] = state.get("pool", 0) + max(0.0, b.cash)
             b.cash = 0.0
             log(f"{b.id} ran out of money and died")
-        b.history.append([today, round(b.equity(latest), 4)])
+        b.history = [h for h in b.history if h[0] != today] + [[today, round(b.equity(latest), 4)]]
         b.history = b.history[-800:]
 
     month = today[:7]
     if state.get("last_month") and state["last_month"] != month:
         held = {p["symbol"] for b in bots if b.alive for p in b.positions}
-        if all(broker.can_trade(s) for s in held):
+        if stocks_ok and all(can_trade(s) for s in held):
             pool, ev = monthly_cycle(bots, state.get("pool", 0.0), latest, today, random.Random(),
                                      cfg, cfg["universe"], seller=lambda bot, sym, qty: broker.sell(sym, qty))
             state["pool"] = pool
@@ -228,6 +275,13 @@ def main():
     state["events"] = (state.get("events", []) + events)[-500:]
     state["last_prices"] = latest
     state["last_run"] = today
+    state["needs_rerun"] = bool(is_market_day() and not stocks_ok)
+    if stocks_ok and "SPY" in latest:  # the pretend "80% S&P 500 + 20% bots" plan
+        from arena import plan
+        cost = cfg.get("costs", {}).get("default", cfg.get("trading_cost", 0.002))
+        since = (state.get("plan") or {}).get("start")
+        plan.update(state, today, latest["SPY"], sum(b.equity(latest) for b in bots if b.alive) + state.get("pool", 0.0),
+                    spy_dividends_since(since) if since else 0.0, cost)
     state["updated"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     STATE.write_text(json.dumps(state, indent=1))
     tr_before = trust.load() or {}

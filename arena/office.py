@@ -11,7 +11,7 @@ TEMPLATE = Path(__file__).resolve().parent / "office_template.html"
 def _slim(state: dict | None) -> dict | None:
     if not state:
         return None
-    keep = ("mode", "updated", "started", "money_in", "pool", "last_prices", "events")
+    keep = ("mode", "updated", "started", "money_in", "pool", "last_prices", "events", "plan")
     out = {k: state.get(k) for k in keep}
     out["events"] = (state.get("events") or [])[-300:]
     out["bots"] = [{**b, "history": (b.get("history") or [])[-400:]} for b in state.get("bots", [])]

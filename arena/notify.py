@@ -41,6 +41,9 @@ def daily_summary(state: dict, events_today: list[str], latest: dict, trust: dic
     today_chg = sum(eq(b) for b in alive) - prev
     title = f"Bot Arena: ${total:.2f} ({total - money_in:+.2f})"
     lines = [f"Today {today_chg:+.2f} · {len(alive)} bots working"]
+    from arena import plan
+    if plan.line(state):
+        lines.append(plan.line(state))
     for b in alive[:8]:
         h = b.get("history") or []
         d = eq(b) - (h[-2][1] if len(h) >= 2 else 20.0)

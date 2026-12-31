@@ -98,3 +98,30 @@ Range by seed: today's rules $1.84-$3.35, new version $1.64-$6.03.
 Verdict: FAIL (all four were needed). Nothing switched on. The original $8.49 was not reproduced by any
 seed. The new version looks better than today's rules, but its edge over the S&P 500 depends on one
 lucky stretch per run.
+
+## Experiment 5 — S&P core + bots, live with pretend money (Dec 31) — PRE-REGISTERED, running
+Why: 12 variants tried, none reliably beat holding the S&P 500. So most money should just hold it.
+Plan: pretend $100, 80% in SPY left alone, 20% follows the live bot arena. Starts at the first run with
+same-day stock prices. The bots, their rules and the trust test are unchanged.
+
+What history suggests (blending the 5 baseline runs of Experiment 4, reset to 80/20 each quarter; medians):
+
+| | $1 becomes since 2019 | Worst 3 months |
+|---|---|---|
+| All bots | $2.56 | -12% |
+| 80/20 | $2.94 (range $2.73-$3.08) | -17% |
+| All S&P 500 | $2.94 | -21% |
+
+So the honest expectation is: about the S&P 500's return with somewhat smaller dips, not more profit.
+
+Judged at the first market-day run on or after March 31, 2027: is the plan ahead of the same $100 all in
+SPY, after costs and dividends? If not, the bots have not earned a slice and the recommendation for any
+real money is SPY alone. If yes, it is encouraging but one quarter is not proof; real money still needs
+the trust test.
+
+## Bug fixed Dec 31 — stale prices
+Yahoo sometimes had no same-day stock prices when the run started, and the bots silently used the previous
+day's. Confirmed against published SPY closes for the evening runs of Dec 16, 21 and 29. No wrong trade
+prices were found on those runs and current values match real closes, but the bots could not react on those
+days. Now the run waits, tries a second source, and if prices are still missing it does not trade stocks.
+Also: pretend stock trades no longer happen on market holidays.
