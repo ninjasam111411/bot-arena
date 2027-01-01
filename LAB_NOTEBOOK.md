@@ -125,3 +125,9 @@ day's. Confirmed against published SPY closes for the evening runs of Dec 16, 21
 prices were found on those runs and current values match real closes, but the bots could not react on those
 days. Now the run waits, tries a second source, and if prices are still missing it does not trade stocks.
 Also: pretend stock trades no longer happen on market holidays.
+
+## Bug fixed Jan 1, 2027 — trust test counted a fired bot's money twice
+After the first monthly firing, trust check 3 showed "bots +18.6% vs S&P 500 +0.6%" and passed. The fired
+bot's $19.40 was counted both in its old history and in the pool. The true figure was -0.9%, a fail. Real money was
+never at risk: the other two checks were failing and live mode was off. The check now adds up living bots
+plus the pool, once each. The pass rules themselves did not change.

@@ -47,6 +47,17 @@ def _total_series(state: dict) -> list[tuple[str, float]]:
     return out
 
 
+def _money_now(state: dict) -> float:
+    """What the arena holds right now: living bots + the pool, each dollar counted once.
+    (A fired bot's money is already in the pool, so its old history must not be added again.)"""
+    px = state.get("last_prices") or {}
+    total = float(state.get("pool", 0.0))
+    for b in state.get("bots", []):
+        if b.get("alive"):
+            total += float(b["cash"]) + sum(p["qty"] * px.get(p["symbol"], p["entry_price"]) for p in b.get("positions") or [])
+    return total
+
+
 def _max_drop(series) -> float:
     peak, worst = 0.0, 0.0
     for _, v in series:
@@ -91,7 +102,7 @@ def evaluate(live: dict | None, spy_prices=None) -> dict:
             s = spy_prices.loc[first:last]
             spy_ratio = float(s.iloc[-1] / s.iloc[0])
             money_in = (live or {}).get("money_in") or 60
-            total = series[-1][1] + (live or {}).get("pool", 0)
+            total = _money_now(live)
             beat = total / money_in >= spy_ratio
             ok3 = days >= MIN_PAPER_DAYS and beat
             detail = (f"{days} of {MIN_PAPER_DAYS} days · bots {total / money_in - 1:+.1%} vs S&P 500 "

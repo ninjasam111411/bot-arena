@@ -13,8 +13,8 @@
   },
   {
    "name": "20+ days of pretend trading, beating the S&P 500 (the most honest test: no hindsight)",
-   "ok": true,
-   "detail": "24 of 20 days \u00b7 bots +18.6% vs S&P 500 +0.6%"
+   "ok": false,
+   "detail": "24 of 20 days \u00b7 bots -0.9% vs S&P 500 +0.0%"
   }
  ]
 }
