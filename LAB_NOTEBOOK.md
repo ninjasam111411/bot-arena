@@ -149,3 +149,8 @@ No trading strategy was changed. Found and fixed:
 - Tests: money rules, plus five pretend months with outages, splits, bad prices and a crash. They run on every code change.
 
 Still to do before any real money: handle partly-filled sell orders at the broker, and get runs on time.
+
+## PC timer (Jan 1, 2027)
+Owner's idea: a tiny Windows task on their PC asks GitHub to run the check every 5 minutes (pc-timer/). Weekdays
+7:00am-4:15pm ET, plus hourly catch-up in the evening and on weekend afternoons. GitHub's own hourly timer stays as
+the backup for when the PC is off. Failure alerts are now sent only for the first failure in a row.

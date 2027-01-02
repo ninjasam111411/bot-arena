@@ -1,4 +1,4 @@
-name: 10 - Hourly check (plans, crash watch, daily trading)
+name: 10 - Regular check (plans, crash watch, daily trading)
 
 # GitHub starts timers 5-7 hours late and skips some, so this asks every hour, day and night, and
 # tick.py decides what is due at the moment it really starts. Most checks end in seconds.
@@ -46,9 +46,9 @@ jobs:
         if: steps.due.outputs.jobs != ''
         run: |
           set -eo pipefail
-          case " ${{ steps.due.outputs.jobs }} " in *" plans "*) if python plans.py | tee -a out.txt; then python tick.py done plans; else echo 'plans message failed'; fi;; esac
-          case " ${{ steps.due.outputs.jobs }} " in *" watch "*) python watch.py | tee -a out.txt;; esac
-          case " ${{ steps.due.outputs.jobs }} " in *" daily "*) python live.py | tee -a out.txt;; esac
+          case " ${{ steps.due.outputs.jobs }} " in *" plans "*) if python plans.py 2>&1 | tee -a out.txt; then python tick.py done plans; else echo 'plans message failed'; fi;; esac
+          case " ${{ steps.due.outputs.jobs }} " in *" watch "*) python watch.py 2>&1 | tee -a out.txt;; esac
+          case " ${{ steps.due.outputs.jobs }} " in *" daily "*) python live.py 2>&1 | tee -a out.txt;; esac
           cat out.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Save
         if: steps.due.outputs.jobs != ''
@@ -62,6 +62,12 @@ jobs:
       - name: Tell the owner if something broke
         if: failure()
         run: |
-          [ -n "$NTFY_TOPIC" ] && curl -s -H "Title: Bot Arena: a run failed" -H "Priority: high" \
-            -d "Nothing was lost: the bots kept yesterday's books. It tries again next hour. Ask Claude to look if this repeats." \
+          [ -n "$NTFY_TOPIC" ] || exit 0
+          # checks can come every 5 minutes: only message about the first failure in a row
+          prev="$(curl -s "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/tick.yml/runs?status=completed&per_page=10" \
+            | python -c "import json,sys; r=[x['conclusion'] for x in json.load(sys.stdin).get('workflow_runs',[]) if x['conclusion'] in ('success','failure')]; print(r[0] if r else '')" || true)"
+          [ "$prev" = failure ] && exit 0
+          why="$(grep -h "AUDIT FAILED" out.txt 2>/dev/null | tail -1 || true)"
+          curl -s -H "Title: Bot Arena: a run failed" -H "Priority: high" \
+            -d "${why:-Something went wrong.} The bots kept their last saved books and it keeps retrying. Ask Claude to look." \
             "https://ntfy.sh/$NTFY_TOPIC" > /dev/null || true

@@ -315,9 +315,6 @@ def main():
             pos.setdefault("bought", today)
     problems = audit.check(money_before, bots, state.get("pool", 0.0), latest, real_fills=broker.name != "dryrun")
     if problems:  # never save books that don't balance
-        from arena import notify
-        notify.send("Bot Arena stopped: the books don't balance", "Nothing was saved.\n" + "\n".join(problems),
-                    tags="rotating_light", priority="high")
         raise SystemExit("AUDIT FAILED: " + "; ".join(problems))
 
     state["bots"] = [b.to_dict() for b in bots]
