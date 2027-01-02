@@ -26,6 +26,7 @@ jobs:
       ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
       ALLOW_LIVE: ${{ secrets.ALLOW_LIVE }}
       NYT_API_KEY: ${{ secrets.NYT_API_KEY }}
+      FORCE_RUN: ${{ github.event_name == 'push' && '1' || '' }}   # only when .github/run-tick is edited
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
