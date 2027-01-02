@@ -1,11 +1,11 @@
 {
  "mode": "dryrun",
  "started": "2026-12-06",
- "updated": "2027-01-02 01:11 UTC",
+ "updated": "2027-01-02 02:45 UTC",
  "pool": 0.0,
  "money_in": 100.0,
  "last_month": "2027-01",
- "last_run": "2027-01-02",
+ "last_run": "2027-01-01",
  "bots": [
   {
    "id": "bot-05rf5",
@@ -445,11 +445,11 @@
      20.0852
     ],
     [
-     "2027-01-01",
-     19.7227
+     "2027-01-02",
+     19.7088
     ],
     [
-     "2027-01-02",
+     "2027-01-01",
      19.7088
     ]
    ],
@@ -459,7 +459,9 @@
      "qty": 0.07728626830712075,
      "entry_price": 258.3900146484375,
      "entry_date": "2026-12-08",
-     "days": 23
+     "days": 23,
+     "bought": "2026-12-07",
+     "ca_done": []
     }
    ]
   },
@@ -872,11 +874,11 @@
      20.0186
     ],
     [
-     "2027-01-01",
-     19.9907
+     "2027-01-02",
+     19.9879
     ],
     [
-     "2027-01-02",
+     "2027-01-01",
      19.9879
     ]
    ],
@@ -886,7 +888,9 @@
      "qty": 0.0068463859060636754,
      "entry_price": 726.2999877929688,
      "entry_date": "2026-12-31",
-     "days": 2
+     "days": 2,
+     "bought": "2026-12-30",
+     "ca_done": []
     }
    ]
   },
@@ -1326,11 +1330,11 @@
      20.0768
     ],
     [
-     "2027-01-01",
-     19.75
+     "2027-01-02",
+     19.7375
     ],
     [
-     "2027-01-02",
+     "2027-01-01",
      19.7375
     ]
    ],
@@ -1340,7 +1344,9 @@
      "qty": 0.06967357087886937,
      "entry_price": 258.3900146484375,
      "entry_date": "2026-12-08",
-     "days": 23
+     "days": 23,
+     "bought": "2026-12-07",
+     "ca_done": []
     }
    ]
   },
@@ -1376,7 +1382,7 @@
     "protected": true,
     "slots": 3
    },
-   "cash": 0.006269,
+   "cash": 0.073804,
    "born": "2026-12-05",
    "parent": null,
    "generation": 0,
@@ -1512,12 +1518,12 @@
      20.4343
     ],
     [
-     "2027-01-01",
-     20.2715
-    ],
-    [
      "2027-01-02",
      20.2671
+    ],
+    [
+     "2027-01-01",
+     20.3346
     ]
    ],
    "positions": [
@@ -1526,21 +1532,31 @@
      "qty": 0.1064171838915393,
      "entry_price": 62.4900016784668,
      "entry_date": "2026-12-08",
-     "days": 23
+     "days": 23,
+     "bought": "2026-12-07",
+     "ca_done": [
+      "2026-12-21:div"
+     ]
     },
     {
      "symbol": "XLF",
      "qty": 0.11822240000000002,
      "entry_price": 56.25,
      "entry_date": "2026-12-08",
-     "days": 23
+     "days": 23,
+     "bought": "2026-12-07",
+     "ca_done": [
+      "2026-12-21:div"
+     ]
     },
     {
      "symbol": "DIA",
      "qty": 0.014352404515201832,
      "entry_price": 495.3399963378906,
      "entry_date": "2026-12-22",
-     "days": 10
+     "days": 10,
+     "bought": "2026-12-21",
+     "ca_done": []
     }
    ]
   },
@@ -3210,6 +3226,10 @@
     [
      "2027-01-02",
      19.3961
+    ],
+    [
+     "2027-01-01",
+     19.3961
     ]
    ],
    "positions": []
@@ -3258,7 +3278,10 @@
   "2027-01-01: bot-council deleted: worst profit this month ($19.40 back to the pool)",
   "2027-01-01: Not enough in the pool to clone bot-trend (pool $19.40)",
   "2027-01-02: No Alpaca keys found. Using dryrun (pretend trades at real prices).",
-  "2027-01-01: bot-8p5ao born (clone of bot-trend, tiny tweaks, $19.40)"
+  "2027-01-01: bot-8p5ao born (clone of bot-trend, tiny tweaks, $19.40)",
+  "2027-01-01: No Alpaca keys found. Using dryrun (pretend trades at real prices).",
+  "2027-01-01: bot-trend got a $0.042 dividend from XLE",
+  "2027-01-01: bot-trend got a $0.025 dividend from XLF"
  ],
  "last_prices": {
   "SPY": 723.4099731445312,
@@ -3803,5 +3826,6 @@
     1.0
    ]
   ]
- }
+ },
+ "et_days": true
 }
