@@ -1,8 +1,7 @@
 name: 5 - Morning plans message
 
 on:
-  schedule:
-    - cron: "27 12 * * 1-5"   # weekdays 12:27 UTC = 7:27am ET in winter, arrives about 7:30 (switch to "27 11 * * 1-5" when clocks change in March)
+  # the timer lives in tick.yml now; this one is for running it by hand
   workflow_dispatch:
 
 jobs:

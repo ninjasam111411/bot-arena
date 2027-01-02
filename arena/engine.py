@@ -523,7 +523,9 @@ def monthly_cycle(bots: list[Bot], pool: float, prices: dict, date: str,
     strength = smart_strength(best_ret)
     n = 0
     start = cfg["starting_money_per_bot"]
-    while pool >= start - 1e-9:
+    small = cfg.get("partial_clone_min", 0)  # the first clone may start with what the fired bot left, if under $20
+    while pool >= start - 1e-9 or (n == 0 and small and pool >= small):
+        start = min(start, pool)
         second = alive[1] if len(alive) > 1 else None
         if n == 0:
             careful = cfg.get("careful_evolution", True)
@@ -545,7 +547,8 @@ def monthly_cycle(bots: list[Bot], pool: float, prices: dict, date: str,
                     generation=(parent.generation + 1) if parent else 0)
         bots.append(child)
         pool -= start
-        events.append(f"{child.id} born ({label})")
+        events.append(f"{child.id} born ({label}, ${start:.2f})")
+        start = cfg["starting_money_per_bot"]
         n += 1
     if n == 0:
         events.append(f"Not enough in the pool to clone {best.id} (pool ${pool:.2f})")

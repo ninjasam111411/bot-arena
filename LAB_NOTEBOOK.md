@@ -131,3 +131,21 @@ After the first monthly firing, trust check 3 showed "bots +18.6% vs S&P 500 +0.
 bot's $19.40 was counted both in its old history and in the pool. The true figure was -0.9%, a fail. Real money was
 never at risk: the other two checks were failing and live mode was off. The check now adds up living bots
 plus the pool, once each. The pass rules themselves did not change.
+
+## Reliability overhaul (Jan 1, 2027)
+No trading strategy was changed. Found and fixed:
+- **Late timer.** GitHub started scheduled runs 5-7 hours late and skipped many, so the crash watch really ran about
+  once a day, after the market had closed. Now one hourly check (tick.py) does whatever is due when it really starts.
+  Still not guaranteed on time; the Cloudflare timer would fix that properly.
+- **Stock splits** looked like crashes and would have triggered fake safety sales. Now handled, once per holding.
+- **Dividends** were never paid to the bots, while the S&P 500 comparison included them. Now paid (pretend mode).
+- **Missing or strange prices:** the last known price is kept and that stock is not traded.
+- **Sell then re-buy the same day** after a crash-watch sale is blocked (it only paid fees twice).
+- **Dates** are now US Eastern; they were a day ahead for evening runs.
+- **Trust test** counts only days the market was open (stricter than before).
+- **Books are checked every run:** if money appears or vanishes, nothing is saved and an alert is sent.
+- **Clone rule (owner let Claude choose):** the first clone each month may start with what the fired bot left, $5-$20.
+  This also applies in the simulator, so new walk-forward results are not exactly comparable with older ones.
+- Tests: money rules, plus five pretend months with outages, splits, bad prices and a crash. They run on every code change.
+
+Still to do before any real money: handle partly-filled sell orders at the broker, and get runs on time.

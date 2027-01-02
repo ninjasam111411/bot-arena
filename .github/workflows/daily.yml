@@ -1,8 +1,7 @@
 name: 2 - Daily trading run
 
 on:
-  schedule:
-    - cron: "7 20 * * *"    # every day 20:07 UTC = 3:07pm ET in winter (message ~3:10pm). Weekends: crypto only, message only if something happened. After clocks change in March use "7 19 * * *"
+  # the timer lives in tick.yml now; this one is for running it by hand
   workflow_dispatch:
 
 permissions:

@@ -79,7 +79,7 @@ def main():
     buys = sum(l.count("BUY ") for l in lines)
     sells = sum(l.count("SELL ") for l in lines)
     title = f"Bot plans: {buys} buy, {sells} sell"
-    body = "\n".join(head + [""] + lines + ["", "Trades happen around 3:07pm ET. Plans use yesterday's prices."])
+    body = "\n".join(head + [""] + lines + ["", "Trades happen in the afternoon, when the daily run starts (after 2:30pm ET). Plans use yesterday's prices."])
     print(title)
     print(body)
     notify.send(title, body, tags="sunrise")

@@ -17,7 +17,7 @@ import pandas as pd
 
 from arena import notify
 from arena.engine import Bot, apply_fill
-from live import is_crypto, is_weekend, pick_broker
+from live import is_crypto, pick_broker
 
 ROOT = Path(__file__).resolve().parent
 STATE = ROOT / "state" / "arena.json"
@@ -32,7 +32,8 @@ def latest_prices(tickers):
     daily = yf.download(sorted(set(tickers)), period="10d", interval="1d", auto_adjust=True, progress=False)["Close"]
     if isinstance(daily, pd.Series):
         daily = daily.to_frame(sorted(set(tickers))[0])
-    today = pd.Timestamp.now(tz="America/New_York").normalize().tz_localize(None)
+    from arena.market import now_et
+    today = now_et().normalize().tz_localize(None)
     prev = {}
     for c in daily.columns:
         s = daily[c].dropna()
@@ -50,16 +51,19 @@ def main():
     state = json.loads(STATE.read_text())
     bots = [Bot.from_dict(b) for b in state["bots"]]
     held = [(b, p) for b in bots if b.alive for p in list(b.positions)]
-    weekend = is_weekend()
+    from arena.market import corporate_actions, is_market_day, today_et
+    weekend = not is_market_day()  # weekends and holidays: only crypto moves
+    events = []
+    today = today_et()
+    corporate_actions(bots, lambda m: events.append(f"{today}: {m}"), pay_dividends=state.get("mode", "dryrun") == "dryrun")
     tickers = ["SPY"] + [p["symbol"] for _, p in held]
     now, prev = latest_prices(tickers)
     spy_day = now.get("SPY", np.nan) / prev.get("SPY", np.nan) - 1 if not weekend else 0.0
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     broker = pick_broker(cfg.get("mode", "dryrun") if (json.loads((ROOT / "state" / "trust.json").read_text()).get("passed")
                                                          if (ROOT / "state" / "trust.json").exists() else False) else "dryrun",
                          now, print)
-    events, sold = [], []
+    sold = []
     for b, pos in held:
         sym = pos["symbol"]
         if weekend and not is_crypto(sym):
@@ -69,6 +73,10 @@ def main():
             continue
         change = px / pos["entry_price"] - 1
         day = px / prev[sym] - 1 if sym in prev else 0.0
+        known = (state.get("last_prices") or {}).get(sym)
+        if known and px / known < 0.65 and day > -0.2:  # probably a split Yahoo hasn't listed yet, not a crash
+            print(f"{sym}: {px:.2f} vs {known:.2f} last run looks like a split - leaving it alone")
+            continue
         stop = min(b.genome["stop_loss"], cfg.get("max_stop_loss", 0.25))
         why = None
         if change <= -stop:
@@ -100,7 +108,8 @@ def main():
             lines.append(f"S&P 500 is {spy_day:+.1%} today.")
         lines += sold or ["No bot needed to sell."]
         title = ("Crash watch: market dropping" if alert_needed else "Crash watch: safety sells")
-        notify.send(title, "\n".join(lines), tags="rotating_light", priority="high")
+        if sold or alert_needed:
+            notify.send(title, "\n".join(lines), tags="rotating_light", priority="high")
         try:
             from arena import office
             office.build(state)

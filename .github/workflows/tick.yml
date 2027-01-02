@@ -1,0 +1,66 @@
+name: 10 - Hourly check (plans, crash watch, daily trading)
+
+# GitHub starts timers 5-7 hours late and skips some, so this asks every hour, day and night, and
+# tick.py decides what is due at the moment it really starts. Most checks end in seconds.
+on:
+  schedule:
+    - cron: "11 * * * *"
+  workflow_dispatch:
+  push:
+    paths: [".github/run-tick"]   # edit this file to run a check right away
+
+permissions:
+  contents: write
+
+concurrency:
+  group: arena
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+      ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+      ALLOW_LIVE: ${{ secrets.ALLOW_LIVE }}
+      NYT_API_KEY: ${{ secrets.NYT_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: What is due?
+        id: due
+        run: |
+          pip install -q pandas
+          jobs="$(python tick.py)"
+          echo "Due now: ${jobs:-nothing}"
+          echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
+      - if: steps.due.outputs.jobs != ''
+        run: pip install -q -r requirements.txt
+      - name: Do it
+        if: steps.due.outputs.jobs != ''
+        run: |
+          set -eo pipefail
+          case " ${{ steps.due.outputs.jobs }} " in *" plans "*) if python plans.py | tee -a out.txt; then python tick.py done plans; else echo 'plans message failed'; fi;; esac
+          case " ${{ steps.due.outputs.jobs }} " in *" watch "*) python watch.py | tee -a out.txt;; esac
+          case " ${{ steps.due.outputs.jobs }} " in *" daily "*) python live.py | tee -a out.txt;; esac
+          cat out.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Save
+        if: steps.due.outputs.jobs != ''
+        run: |
+          git config user.name "bot-arena"
+          git config user.email "bot-arena@users.noreply.github.com"
+          git add state docs data
+          git commit -m "Ran: ${{ steps.due.outputs.jobs }}" || exit 0
+          for i in 1 2 3 4 5; do git pull --rebase --autostash -X theirs && git push && exit 0; sleep 5; done
+          exit 1
+      - name: Tell the owner if something broke
+        if: failure()
+        run: |
+          [ -n "$NTFY_TOPIC" ] && curl -s -H "Title: Bot Arena: a run failed" -H "Priority: high" \
+            -d "Nothing was lost: the bots kept yesterday's books. It tries again next hour. Ask Claude to look if this repeats." \
+            "https://ntfy.sh/$NTFY_TOPIC" > /dev/null || true

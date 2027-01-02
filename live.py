@@ -15,7 +15,8 @@ import pandas as pd
 
 from arena import report
 from arena.engine import Bot, apply_fill, check_death, decide, monthly_cycle, score_frame
-from arena.market import is_market_day, now_et
+from arena import audit
+from arena.market import corporate_actions, is_market_day, now_et, today_et
 from arena.news import collect, news_signal
 
 ROOT = Path(__file__).resolve().parent
@@ -115,7 +116,7 @@ def is_weekend() -> bool:
 
 
 def fetch_prices(universe, wait=60):
-    """Returns (prices, stocks_ok). Weekday history (what the bots trained on); on weekends today's
+    """Returns (prices, stocks_ok, fresh symbols). Weekday history (what the bots trained on); on weekends today's
     crypto prices are added as an extra row and stocks stay at Friday's close.
 
     stocks_ok is False when stocks can't fairly be traded right now: market closed today, not open
@@ -152,7 +153,8 @@ def fetch_prices(universe, wait=60):
             if c.endswith("-USD") and not np.isnan(full[c].iloc[-1]):
                 row[c] = full[c].iloc[-1]
         df.loc[full.index[-1]] = row
-    return df, stocks_ok
+    fresh = {c for c in full.columns if today in full.index and full.at[today, c] == full.at[today, c]}
+    return df, stocks_ok, fresh
 
 
 def _has_today(full, today) -> bool:
@@ -161,6 +163,24 @@ def _has_today(full, today) -> bool:
         return False
     row = full.loc[today, [c for c in full.columns if not is_crypto(c)]]
     return bool(row.notna().mean() > 0.9 and row["SPY"] == row["SPY"])
+
+
+def believable(sym, hist) -> bool:
+    """A 35%+ jump in one day is either huge news or a bad price. Only trade on it if a second source agrees."""
+    s = hist[sym].dropna()
+    if len(s) < 2 or abs(s.iloc[-1] / s.iloc[-2] - 1) < 0.35:
+        return True
+    ratio = s.iloc[-1] / s.iloc[-2]
+    if any(abs(ratio * k - 1) < 0.04 for k in (2, 3, 4, 5, 10, 20, 1 / 2, 1 / 5, 1 / 10, 1 / 20)):
+        print(f"{sym} moved like a stock split - waiting until Yahoo confirms it")
+        return False
+    try:
+        import yfinance as yf
+        h = yf.download(sym, period="5d", interval="1h", auto_adjust=True, progress=False)["Close"].dropna()
+        return abs(float(np.asarray(h).ravel()[-1]) / s.iloc[-1] - 1) < 0.05
+    except Exception as e:
+        print(f"Could not double-check {sym}: {e}")
+        return False
 
 
 def spy_dividends_since(day: str) -> float | None:
@@ -179,7 +199,11 @@ def main():
         return
     cfg = json.loads((ROOT / "config.json").read_text())
     state = json.loads(STATE.read_text())
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    today = today_et()
+    if not state.get("et_days"):  # days used to be labelled in UTC, one day ahead for evening runs
+        if state.get("last_run"):
+            state["last_run"] = str((pd.Timestamp(state["last_run"]) - pd.Timedelta(days=1)).date())
+        state["et_days"] = True
     rerun = state.get("last_run") == today
     if rerun and not state.get("needs_rerun") and not os.environ.get("FORCE_RUN"):
         print("Already ran today.")
@@ -190,7 +214,7 @@ def main():
     from arena import trust, universe
     cfg = universe.resolve(cfg)
     print(f"Market: {len(cfg['universe'])} assets")
-    hist, stocks_ok = fetch_prices(cfg["universe"])
+    hist, stocks_ok, fresh = fetch_prices(cfg["universe"])
     if not stocks_ok and is_market_day():
         log("Today's stock prices were not ready - only crypto can trade this run")
     try:  # top up the last few days of news mood (needs NYT_API_KEY)
@@ -210,6 +234,16 @@ def main():
     nz = news_signal(hist.index).iloc[-1]
     news_z = None if pd.isna(nz) else float(nz)
     latest = {k: float(v) for k, v in hist.iloc[-1].items() if not np.isnan(v)}
+    old_prices = state.get("last_prices") or {}
+    for b in state["bots"]:  # a holding missing from today's download keeps its last known price
+        for p in b.get("positions") or []:
+            if p["symbol"] not in latest and p["symbol"] in old_prices:
+                latest[p["symbol"]] = old_prices[p["symbol"]]
+                log(f"No price today for {p['symbol']} - using the last known one, not trading it")
+            elif p["symbol"] in old_prices and p["symbol"] in fresh and not believable(p["symbol"], hist):
+                latest[p["symbol"]] = old_prices[p["symbol"]]
+                fresh.discard(p["symbol"])
+                log(f"Strange price for {p['symbol']} - keeping the last known one, not trading it")
     tr = trust.evaluate(state, hist["SPY"] if "SPY" in hist else None)
     mode = cfg.get("mode", "dryrun")
     if mode == "alpaca_live" and not tr["passed"] and not cfg.get("override_trust_test"):
@@ -217,8 +251,11 @@ def main():
         mode = "dryrun"
     broker = pick_broker(mode, latest, log)
     state["mode"] = broker.name
-    can_trade = lambda sym: broker.can_trade(sym) and (is_crypto(sym) or stocks_ok)
+    can_trade = lambda sym: (broker.can_trade(sym) and (is_crypto(sym) or stocks_ok) and sym in fresh
+                             and believable(sym, hist))
     bots = [Bot.from_dict(b) for b in state["bots"]]
+    corporate_actions(bots, log, pay_dividends=broker.name == "dryrun")
+    money_before = audit.total(bots, state.get("pool", 0.0), latest)
 
     for b in bots:
         if not b.alive:
@@ -230,6 +267,8 @@ def main():
         for act in decide(b, scores, latest, cfg, news_z, market_ok, vols=vols, fear=vix, taken=taken):
             if not can_trade(act[1]):
                 continue
+            if act[0] == "buy" and any(t[0] == today and t[1] == "sell" and t[2] == act[1] for t in b.trades):
+                continue  # the crash watch sold this today: don't buy it straight back and pay fees twice
             try:
                 if act[0] == "buy":
                     price, qty = broker.buy(act[1], act[2])
@@ -271,6 +310,16 @@ def main():
     else:
         state["last_month"] = month
 
+    for b in bots:
+        for pos in b.positions:
+            pos.setdefault("bought", today)
+    problems = audit.check(money_before, bots, state.get("pool", 0.0), latest, real_fills=broker.name != "dryrun")
+    if problems:  # never save books that don't balance
+        from arena import notify
+        notify.send("Bot Arena stopped: the books don't balance", "Nothing was saved.\n" + "\n".join(problems),
+                    tags="rotating_light", priority="high")
+        raise SystemExit("AUDIT FAILED: " + "; ".join(problems))
+
     state["bots"] = [b.to_dict() for b in bots]
     state["events"] = (state.get("events", []) + events)[-500:]
     state["last_prices"] = latest
@@ -289,7 +338,7 @@ def main():
     trust.save(tr_now)
     try:  # big-moment alerts: trust test passed / lost, and readiness check-ins at 20, 40, 60 days
         from arena import notify
-        days = len({d for b in state["bots"] for d, _ in (b.get("history") or [])})
+        days = trust.paper_days(state)
         detail = "\n".join(f"{'✓' if c['ok'] else '✗'} {c['name']}: {c['detail']}" for c in tr_now["checks"])
         if tr_now["passed"] and not tr_before.get("passed"):
             notify.send("READY? Bots passed the trust test",
@@ -297,7 +346,7 @@ def main():
                         "\n\nYour call: nothing changes until you switch it on.", tags="tada,moneybag", priority="high")
         elif tr_before.get("passed") and not tr_now["passed"]:
             notify.send("Bots no longer pass the trust test", detail, tags="warning", priority="high")
-        if days in (20, 40, 60) and state.get("last_checkin") != days:
+        if days in (20, 40, 60) and state.get("last_checkin", 0) < days:
             state["last_checkin"] = days
             STATE.write_text(json.dumps(state, indent=1))
             verdict = ("Looking good so far - keep watching." if tr_now["passed"] else

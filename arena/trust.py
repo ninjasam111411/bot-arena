@@ -10,6 +10,7 @@ has "override_trust_test": true - a choice only the owner should make.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -34,7 +35,8 @@ def _total_series(state: dict) -> list[tuple[str, float]]:
     for e in state.get("events") or []:
         if " born (" in e:  # a new bot paid for out of the pool
             d = e[:10]
-            pool_moves[d] = pool_moves.get(d, 0.0) - start
+            m = re.search(r"\$([\d.]+)\)$", e)
+            pool_moves[d] = pool_moves.get(d, 0.0) - (float(m.group(1)) if m else start)
     days = sorted(by_day)
     pool, out = 0.0, []
     moves = sorted(pool_moves.items())
@@ -45,6 +47,13 @@ def _total_series(state: dict) -> list[tuple[str, float]]:
             j += 1
         out.append((d, by_day[d] + max(pool, 0.0)))
     return out
+
+
+def paper_days(state: dict) -> int:
+    """Pretend-trading days when the stock market was really open (weekends and holidays don't count)."""
+    from datetime import date
+    from .market import is_market_day
+    return sum(is_market_day(date.fromisoformat(d)) for d in {d for b in state.get("bots", []) for d, _ in b.get("history") or []})
 
 
 def _money_now(state: dict) -> float:
@@ -94,9 +103,9 @@ def evaluate(live: dict | None, spy_prices=None) -> dict:
                    "ok": bool(ok2), "detail": "no data yet" if drop is None else f"worst drop {drop:.0%}"})
 
     series = _total_series(live or {})
-    days = len(series)
-    ok3, detail = False, f"{days} of {MIN_PAPER_DAYS} days so far"
-    if days >= 2 and spy_prices is not None:
+    days = paper_days(live or {})
+    ok3, detail = False, f"{days} of {MIN_PAPER_DAYS} market days so far"
+    if len(series) >= 2 and spy_prices is not None:
         try:
             first, last = series[0][0], series[-1][0]
             s = spy_prices.loc[first:last]
@@ -105,7 +114,7 @@ def evaluate(live: dict | None, spy_prices=None) -> dict:
             total = _money_now(live)
             beat = total / money_in >= spy_ratio
             ok3 = days >= MIN_PAPER_DAYS and beat
-            detail = (f"{days} of {MIN_PAPER_DAYS} days · bots {total / money_in - 1:+.1%} vs S&P 500 "
+            detail = (f"{days} of {MIN_PAPER_DAYS} market days · bots {total / money_in - 1:+.1%} vs S&P 500 "
                       f"{spy_ratio - 1:+.1%}")
         except Exception:
             pass
